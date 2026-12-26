@@ -1,0 +1,16 @@
+**
+!requirements.txt
+!requirements-server.txt
+!scout/
+!scout/**/*.py
+!scout/maps.json
+!valprep/
+!valprep/**/*.py
+!valprep/**/*.sql
+!web/
+!web/**
+**/*.duckdb*
+**/*.zst
+**/*.parquet
+**/.env*
+**/*.download

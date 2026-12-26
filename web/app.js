@@ -1,0 +1,305 @@
+import {$,icon,safe,side,pct,num,buyNames,logo,btn,choose,empty,ms,zone} from './ui.js'
+import {zh,english} from './lexicon.js'
+import {overview,mapView,compare,tactics,roster,spatialDetails,mapFoot,registry,playerInfo,games,followUp} from './views.js'
+import {readMark,editor,saveMark} from './notes.js'
+import {zoomable,plot} from './radar.js'
+import {reviewMarkup,activate,playAction,stop} from './replay.js'
+
+const tabs={overview:'战术总览',map:'技能地图',users:'选手与经济',brain:'战术模式',chart:'对照分析',replay:'回合档案'}
+const mapDefaults={hero:'',caster:'',ability:'',window:'opening',layer:'utility',at:'0',view:'heat'}
+const advanced={patch:'',against:'',buy:'',series:'',composition:'',weapon:''}
+const defaults={team:'79',map:'lotus',side:'',page:'overview',...mapDefaults,...advanced}
+const s={...defaults,sort:'n',asc:false}
+const dialog=$('panel')
+let request=0,replayId=0,timeout,stack=[],evIndex,archiveMode='',archiveQ=''
+let rowsById=new Map()
+const currentTeam=()=>s.cat.teams.find(t=>t.id===s.team)
+const currentMap=()=>currentTeam().maps.find(m=>m.id===s.map)
+const allOptions=(label,pairs)=>[['',label],...new Map(pairs)]
+const resetMap=()=>Object.assign(s,mapDefaults)
+function notify(text){
+  clearTimeout(timeout)
+  $('alert').hidden=false;$('alert').textContent=text
+  timeout=setTimeout(()=>$('alert').hidden=true,3700)
+}
+async function api(path,params={}){
+  const resp=await fetch('/api/'+path+'?'+new URLSearchParams(params))
+  if(!resp.ok)throw new Error((await resp.json()).error||'请求失败，请重试')
+  return resp.json()
+}
+function stateUrl(){
+  const q=new URLSearchParams()
+  if(english)q.set('lang','en')
+  for(const k of Object.keys(defaults))if(s[k]&&s[k]!==defaults[k])q.set(k,s[k])
+  return location.pathname+(q.size?'?'+q:'')
+}
+function restore(){
+  const query=new URLSearchParams(location.search)
+  for(const k of Object.keys(defaults))s[k]=query.get(k)||defaults[k]
+  if(!Object.hasOwn(tabs,s.page))s.page='overview'
+  if(!currentTeam())s.team=s.cat.teams[0].id
+  if(!currentMap())s.map=currentTeam().maps[0].id
+  if(!['','defender','attacker'].includes(s.side))s.side=''
+  if(s.page!=='map'){s.layer='utility';s.caster=''}
+  if(!['heat','dot'].includes(s.view))s.view='heat'
+}
+function params(){
+  return Object.fromEntries(Object.keys(defaults).filter(k=>s[k]&&k!=='page'&&k!=='view').map(k=>[k,s[k]]))
+}
+function header(){
+  const t=currentTeam(),g=currentMap(),d=s.report
+  const count=Object.keys(advanced).filter(k=>s[k]).length
+  $('top').innerHTML=`<div class="top-inner">${btn('home','<img src="/mark.svg" alt=""><span>ROUND<em>SCOPE</em></span>','brand','','回到首页')}
+    <nav>${Object.keys(tabs).map(k=>btn('tab',icon(k,17)+tabs[k],s.page===k?'current':'',k)).join('')}</nav>
+    <div class="actions">${btn('data','<i class="beacon"></i><span>数据中心</span>'+icon('data',17),'data','','数据中心')}
+    ${btn('language',english?'中文':'EN','locale','',english?'切换为中文':'English')}${btn('help',icon('help',19),'quiet','','帮助与分析口径')}${btn('export',icon('export',16)+'<span>导出简报</span>','btn solid','','导出简报')}</div></div>`
+  const n=d?.n??'…'
+  $('scope').innerHTML=`<div class="scope-main"><div class="scope-id">
+    <div class="picker teampick">${logo(t)}<div><b>${safe(t.name)} ${icon('down',17)}</b><small>${d?.games??'…'} 个地图局<span>·</span>${n} 个回合</small></div>
+      ${choose('team',t.id,s.cat.teams.map(m=>[m.id,m.name+' · '+m.n+' 回合']),'分析战队')}</div>
+    <i class="divider"></i>
+    <div class="picker mappick"><div class="terrain" style="background-image:url('/art/banners/${safe(s.map)}.png')"></div><div><b>${safe(zh(s.map))} ${icon('down',15)}</b><small>${safe(s.map.toUpperCase())}</small></div>
+      ${choose('map',s.map,t.maps.map(m=>[m.id,zh(m.id)+' · '+m.n+' 回合']),'地图')}</div></div>
+    <div class="filters"><div class="seg side">${[['','全部'],['attacker','进攻'],['defender','防守']].map(([k,v])=>btn('side',(k?icon(k,15):'')+v,k===s.side?'active':'',k)).join('')}</div>
+    ${choose('against',s.against,allOptions('全部对手',g.games.map(m=>[m.opponent,m.name])),'对手','opp')}
+    ${btn('filters',icon('filter',16)+'筛选'+(count?`<b>${count}</b>`:''),'btn '+(count?'mint':''))}
+    ${btn('reset',icon('reset',17),'quiet','','重置筛选')}</div></div>`
+  if(count){
+    const labels={patch:'版本 '+s.patch,against:'对阵 '+(g.games.find(a=>a.opponent===s.against)?.name||s.against),buy:buyNames[s.buy],series:'系列赛 '+s.series,composition:s.composition.split('+').map(zh).join(' · '),weapon:'持有 '+zh(s.weapon)}
+    $('scope').innerHTML+=`<div class="active-filters">${Object.keys(labels).filter(k=>s[k]).map(k=>btn('clear',safe(labels[k])+icon('close',12),'tag',k)).join('')}</div>`
+  }
+  $('footer').innerHTML=`<span>ROUNDSCOPE <em>1.0</em>　 /　GRID 赛事数据 · ${s.cat.stats.series} 场系列赛</span>${btn('help','统计口径与来源 '+icon('info',14),'quiet')}`
+}
+function paint(){
+  const el=$('main-map')
+  if(!el)return
+  plot(el,s.report.spatial.events,s.view,points=>{
+    const rids=[...new Set(points.map(p=>p.rid))]
+    evidenceDialog({label:'附近释放与位置 · '+zone(points[0].zone),rids,others:[],points})
+  })
+  $('mapfoot').innerHTML=mapFoot(s)
+  $('map-empty').innerHTML=s.report.spatial.located?'':empty('此范围暂无可定位事件')
+  if($('spatial-details'))$('spatial-details').innerHTML=spatialDetails(s)
+}
+function content(){
+  registry.length=0;header()
+  const d=s.report
+  rowsById=new Map([...d.rounds,...d.peers].map(r=>[r.rid,r]))
+  $('workspace').innerHTML=d.n?({overview,map:mapView,users:roster,brain:tactics,chart:compare,replay:archive}[s.page])(s,d)
+    :`<div class="box zero">${icon('filter',32)}<h2>当前条件没有匹配回合</h2><p>试试移除版本、对手或装备限制。</p>${btn('reset','清除筛选','btn solid')}</div>`
+  if($('main-map')){zoomable($('main-map'));paint()}
+}
+async function load(push=true,mapOnly=false){
+  const id=++request
+  if(push)history.pushState(null,'',stateUrl())
+  $('workspace').setAttribute('aria-busy','true')
+  try{
+    const data=await api('report',{...params(),mode:mapOnly?'spatial':'full'})
+    if(id!==request)return
+    if(mapOnly)s.report.spatial=data
+    else s.report=data
+    content()
+  }catch(e){
+    if(id!==request)return
+    $('workspace').innerHTML=`<div class="zero box"><p>${safe(e.message)}</p>${btn('home','回到默认视图','btn')}</div>`
+  }finally{if(id===request)$('workspace').removeAttribute('aria-busy')}
+}
+function modal(name,body,cls='',back=false){
+  if(!back)stack=[]
+  else if(dialog.open)stack.push({html:dialog.innerHTML,cls:dialog.className,scroll:dialog.scrollTop,index:evIndex})
+  stop()
+  dialog.className=cls
+  dialog.innerHTML=`<div class="modal-top">${stack.length?btn('back',icon('back'),'quiet','','返回'):''}<h2 id="modal-title">${safe(name)}</h2>${btn('close',icon('close',21),'quiet','','关闭')}</div><div class="body">${body}</div>`
+  if(!dialog.open)dialog.showModal()
+  dialog.scrollTop=0
+}
+function back(){
+  stop();replayId++
+  const prev=stack.pop()
+  if(!prev){dialog.close();return}
+  dialog.innerHTML=prev.html;dialog.className=prev.cls;dialog.scrollTop=prev.scroll;evIndex=prev.index
+}
+dialog.addEventListener('close',()=>{stop();stack=[];replayId++})
+dialog.addEventListener('cancel',e=>{if(stack.length){e.preventDefault();back()}})
+dialog.addEventListener('click',e=>{if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left)dialog.close()})
+function filters(){
+  const matches=currentMap().games
+  const defs=[
+    ['against','对手',allOptions('全部对手',matches.map(m=>[m.opponent,m.name]))],
+    ['patch','比赛版本',allOptions('全部版本',matches.map(m=>[m.patch,m.patch]))],
+    ['buy','开局装备',allOptions('全部装备档',Object.entries(buyNames))],
+    ['weapon','开局持有',allOptions('全队任意主副武器',currentMap().weapons.map(k=>[k,zh(k)]))],
+    ['composition','本队阵容',allOptions('全部阵容',matches.map(m=>[m.composition,m.composition.split('+').map(zh).join(' · ')]))],
+    ['series','系列赛',allOptions('全部系列赛',matches.map(m=>[m.series,m.date+' · vs '+m.name]))]]
+  modal('筛选样本',`<p>${safe(currentTeam().name)} · ${zh(s.map)} · ${side(s.side)}</p>
+    ${defs.map(([k,l,opts])=>`<div class="filterfield"><b>${l}</b>${choose('draft-'+k,s[k],opts,l)}</div>`).join('')}
+    <div class="line form-actions">${btn('reset','重置全部','btn')}${btn('apply','应用筛选','btn solid')}</div>`,'narrow')
+}
+function rowList(rows,points=[]){
+  return rows.map(r=>{
+    const point=points.find(p=>p.rid===r.rid)
+    return btn('round',`<div class="outcome ${r.won?'yes':'no'}">${r.won?'胜':'负'}</div>
+    <div class="grow"><b>${safe(r.team_name)} <em>vs</em> ${safe(r.opponent_name)}</b><small>${safe(r.live_start.slice(0,10))} · ${safe(zh(r.map_name))} · ${side(r.side)} · ${buyNames[r.buy]}</small></div>
+    <div><b>R${r.round_no}</b><small>${r.score_before} : ${r.opp_score_before}</small></div>
+    <div class="duration">${point?(point.t/1000).toFixed(1)+'s':ms(r.duration_ms)}</div>${icon('replay',19)}`,'roundrow',r.rid)
+  }).join('')||empty('暂无回合')
+}
+function evidenceDialog(ev,which=0){
+  const sets=[['相关回合',ev.rids],...ev.others].filter(([,ids])=>ids?.length)
+  if(!sets.length)return
+  const chosen=sets[which]||sets[0]
+  const rows=chosen[1].map(r=>rowsById.get(r)).filter(Boolean).sort((a,b)=>b.live_start.localeCompare(a.live_start))
+  const html=`<div class="seg evidence-tabs">${sets.map(([label,ids],i)=>btn('subset',safe(label)+' '+ids.length,chosen===sets[i]?'active':'',i)).join('')}</div>
+    <p class="muted">${rows.length} 个回合 · 按时间倒序 · 比分为回合开始前比分${ev.points?' · 点击跳至附近事件':''}</p>${rowList(rows,ev.points)}`
+  if(!which&&which!==0)return
+  if(ev!==evIndex||!dialog.open||!dialog.classList.contains('evidence'))modal(ev.label,html,'evidence',dialog.open)
+  else{dialog.querySelector('.body').innerHTML=html;dialog.scrollTop=0}
+  evIndex=ev
+}
+async function showRound(rid){
+  const id=++replayId
+  const point=dialog.open&&dialog.classList.contains('evidence')?evIndex?.points?.find(p=>p.rid===rid):null
+  modal('回合复盘',empty('载入回合时间切片…'),'replaydialog',dialog.open)
+  try{
+    const data=await api('replay',{rid})
+    if(id!==replayId||!dialog.open)return
+    dialog.querySelector('.body').innerHTML=reviewMarkup(data,s.cat)+editor(rid);activate(data,point)
+  }catch(e){if(id===replayId)dialog.querySelector('.body').innerHTML=empty(e.message)}
+}
+function archive(s,d){
+  const searched=d.rounds.filter(r=>(!archiveMode||(archiveMode==='saved'?readMark(r.rid)!=null:archiveMode==='win'?r.won:!r.won))&&
+    [r.opponent_name,r.series_id,'R'+r.round_no,r.live_start.slice(0,10),readMark(r.rid)??''].some(v=>String(v).toLowerCase().includes(archiveQ.toLowerCase())))
+  const saved=archiveMode==='saved'
+  const list=saved?searched.map(r=>`<div class="blocklist">${rowList([r])}<p class="memo">${safe(readMark(r.rid)||'已收藏')}</p></div>`).join('')||empty('此范围内暂无收藏，在回合复盘中添加。'):games(searched)
+  return `<div class="heading"><div><h1>回合档案</h1><p>点击回合编号复盘并记笔记。青色为胜，珊瑚色为负。</p></div>
+    <div class="archiveFilter">${choose('result',archiveMode,[['','全部结果'],['win','获胜'],['loss','失利'],['saved','我的收藏']],'回合结果')}<input id="search" placeholder="对手 / 日期 / R12 / 笔记" aria-label="查找回合" value="${safe(archiveQ)}"></div></div>
+    <section class="box">${titleBar(saved?'收藏回合':'匹配回合',searched.length)}${list}</section>`
+}
+function titleBar(t,v){return `<div class="title"><h2>${icon('list')}${t}</h2><span>${v}</span></div>`}
+function dataPanel(){
+  const {stats,settings,sessions}=s.cat
+  modal('数据中心',`<div class="db-head"><span class="beacon"></span> GRID 赛事快照 · ${s.cat.start} 至 ${s.cat.end}</div>
+  <div class="dbgrid">${[['系列赛',stats.series],['战队',s.cat.teams.length],['地图局',stats.games],['回合',stats.rounds],['选手切片',stats.slices],['技能事件',stats.casts]].map(([k,n])=>`<div><small>${k}</small><b>${num(n)}</b></div>`).join('')}</div>
+  <p>切片间隔 ${settings.step_ms} ms，坐标有效期 ${settings.max_age_ms} ms。技能事件中 ${num(stats.located)} 次具备通过筛选的插值坐标。当前数据仅覆盖所选赛事。</p>
+  <h3>会话校验 · ${sessions.filter(m=>m.excluded_reason).length} 段隔离</h3>
+  <div class="tablebox"><table><thead><tr><th>系列赛</th><th>分段</th><th>事件</th><th>时间倒退</th><th>状态</th></tr></thead>
+  <tbody>${sessions.map(m=>`<tr><td>${safe(m.series_id)}</td><td>${m.session_no}</td><td>${num(m.events)}</td><td>${m.clock_regressions}</td><td class="${m.excluded_reason?'red':'mint'}" title="${safe(m.excluded_reason)}">${m.excluded_reason?(m.excluded_reason.includes('rollback')?'事件回滚':'边界异常'):'通过'}</td></tr>`).join('')}</tbody></table></div>`)
+}
+function help(){
+  modal('分析口径与使用说明',`<h3>01　选择研究对象</h3><p>当前战队即分析主体。切换战队和地图后可选攻防、对手、版本、装备档、阵容和系列赛。点击指标查看证据回合。图中的趋势线对应近期最多 12 个有相关样本的地图局。</p>
+    <h3>02　解读地图</h3><p>热图是施法者释放位置密度，无法直接确定技能落点。区域取 18 米内最近地图标注，跨墙和高低差可能造成偏差。开局从屏障落下计时。时间窗左闭右开，分母为进入该时段的匹配出场回合，缺少坐标的事件也参与次数统计。</p>
+    <h3>03　回合证据</h3><p>首杀率以发生敌我击杀的回合为分母。开局持有武器不等于购买。有效位置来自片首可用的最近坐标，重复坐标不会重置时间。超期或死亡后隐藏，回放中途不会推算运动轨迹。</p>
+    <h3>04　使用范围</h3><p>RoundScope 1.0 · 仅用于 Sky's The Limit 赛事项目与授权评审。比赛数据 © GRID eSports GmbH、Riot Games, Inc.。补充及索引 © Cloud9 Esports, Inc.。地图与英雄素材来自 Valorant-API，队标用于标识参赛队伍。</p>
+    <p>RoundScope was created under Riot Games’ “Legal Jibber Jabber” policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>`)
+}
+function briefing(){
+  const d=s.report
+  if(!d.n)return notify('当前没有可导出的样本')
+  const line=(k,v)=>`<div class="line"><span>${k}</span><b>${v}</b></div>`
+  const a=d.openings[0],b=d.intelligence.pairs[0],x=d.intelligence.tendencies[0]
+  const saved=d.rounds.filter(r=>readMark(r.rid)!=null)
+  const ref=(ids=[])=>[...ids].reverse().slice(0,3).map(id=>{const r=rowsById.get(id);return safe(r.series_id+' · '+r.opponent_name+' · R'+r.round_no)}).join('　/　')||'—'
+  const html=`<div class="brief"><small class="brief-title">ROUNDSCOPE　/　SCOUTING REPORT　1.0</small>
+   <h2>${safe(currentTeam().name)} · ${zh(s.map)} · ${side(s.side)}</h2>
+   <p>${d.rounds.at(-1).live_start.slice(0,10)} 至 ${d.rounds[0].live_start.slice(0,10)} · ${d.series} 场系列赛 · ${d.n} 回合</p>
+   <p>${safe([s.against&&d.rounds[0].opponent_name,s.patch,s.buy&&buyNames[s.buy],s.weapon&&zh(s.weapon),s.series,s.composition&&s.composition.split('+').map(zh).join(' + ')].filter(Boolean).join(' / '))}</p>
+   <div class="brief-kpis">${d.kpis.filter(k=>k.n).map(k=>line(k.label,pct(k.value)+'　'+k.hits+'/'+k.n)).join('')}</div>
+   <h3>观察与复核</h3>
+   ${x?`<p>${safe(x.patch)} · ${side(x.side)} · ${safe(zh(x.agent))}前 10 秒使用${safe(zh(x.ability))}的比例为 ${pct(x.value)}（${x.hits}/${x.n}），独立对照 ${x.peer_teams} 队为 ${pct(x.peer_value)}（${x.peer_hits}/${x.peer_n}）。未控制经济和阵容，建议同时复查未使用回合。</p>`:''}
+   ${x?`<p>${followUp(x)} 备战建议　${safe(x.action)}</p>`:''}
+   ${a?`<p>${safe(a.name)} 使用${zh(a.agent)}时，在 ${a.n} 个出场回合中有 ${a.windows[0].length} 个回合在前 10 秒交出${safe(zh(a.ability))}。</p>`:''}
+   ${b?`<p>${safe(b.label)} 在 ${b.hits}/${b.n} 个同场回合出现开局相邻施法，间隔不超过 3 秒。</p>`:''}
+   <h3>选手记录　/　K · D · A</h3>${d.players.map(p=>line(safe(p.name),`${p.n} 回合　${p.kills} / ${p.deaths} / ${p.assists??'—'}　首杀 ${p.first_kill}`)).join('')}
+   <h3>回看索引 · ${safe(zh(x?.ability||a?.ability))}</h3><p>命中样本　${ref(x?.rids||a?.windows[0])}</p>
+   ${x?.counter_rids.length?`<p>未使用样本　${ref(x.counter_rids)}</p>`:''}
+   ${saved.length?`<h3>已收藏回合 · 仅含当前筛选范围</h3>${saved.map(r=>`<p class="memo">${safe(r.series_id+' · '+r.opponent_name+' · R'+r.round_no+'　'+readMark(r.rid))}</p>`).join('')}`:''}
+   <small>历史样本只代表所选范围。数据源 GRID / Cloud9 · 仅限授权使用。</small></div>`
+  $('print').innerHTML=html
+  modal('赛前简报',`<div class="row">${btn('print',icon('print',16)+'打印 / PDF','btn solid')}${btn('save',icon('export',16)+'下载文本','btn')}${btn('share',icon('link',16)+'复制视图链接','btn')}</div>`+html)
+}
+function changePage(k){
+  s.page=k
+  if(k==='replay'){archiveMode='';archiveQ=''}
+  if(!['map','overview'].includes(k)||s.layer==='op'&&k!=='map')resetMap()
+  if(k==='overview')s.caster=''
+  load();window.scrollTo(0,0)
+}
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return
+  const {act,v}=b.dataset
+  switch(act){
+    case 'home':location.href=english?'/?lang=en':'/';break
+    case 'language':{
+      const next=new URL(location.href)
+      if(english)next.searchParams.delete('lang')
+      else next.searchParams.set('lang','en')
+      location.href=next.href;break}
+    case 'tab':changePage(v);break
+    case 'side':s.side=v;resetMap();load();break
+    case 'filters':filters();break
+    case 'reset':dialog.close();Object.assign(s,advanced,mapDefaults,{side:''});archiveQ=archiveMode='';load();break
+    case 'clear':s[v]='';resetMap();load();break
+    case 'apply':for(const k of Object.keys(advanced))s[k]=dialog.querySelector(`[data-choice="draft-${k}"]`).value
+      dialog.close();resetMap();load();break
+    case 'close':dialog.close();break
+    case 'back':back();break
+    case 'player':modal('选手画像',playerInfo(s.report.players.find(p=>p.id===v)));break
+    case 'evidence':evidenceDialog(registry[+v]);break
+    case 'subset':evidenceDialog(evIndex,+v);break
+    case 'round':showRound(v);break
+    case 'mark':case 'unmark':
+      if(saveMark(v,act==='unmark')&&s.page==='replay')content()
+      break
+    case 'locate':{
+      const x=s.report.intelligence.tendencies[Number(v)]
+      Object.assign(s,mapDefaults,{side:x.side,patch:x.patch,hero:x.agent,ability:x.ability,window:'early'})
+      changePage('map');break}
+    case 'sort':s.asc=s.sort===v?!s.asc:false;s.sort=v;content();break
+    case 'layer':resetMap();s.layer=v;load(true,true);break
+    case 'display':s.view=v;history.replaceState(null,'',stateUrl());content();break
+    case 'play':case 'seek':case 'step':playAction(act,v);break
+    case 'hint':modal('指标说明',`<p>${safe(v)}</p>`,'narrow');break
+    case 'data':dataPanel();break
+    case 'help':help();break
+    case 'export':briefing();break
+    case 'print':window.print();break
+    case 'save':{
+      const url=URL.createObjectURL(new Blob(['\ufeff'+dialog.querySelector('.brief').innerText],{type:'text/plain;charset=utf-8'}))
+      const a=document.createElement('a');a.download='RoundScope-'+s.map+'.txt';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);break}
+    case 'share':try{await navigator.clipboard.writeText(location.href);b.textContent='链接已复制'}catch{b.textContent='请复制地址栏链接'}break
+  }
+})
+document.addEventListener('change',ev=>{
+  const k=ev.target.dataset.choice, v=ev.target.value
+  if(!k||dialog.open)return
+  if(k==='result'){archiveMode=v;content();return}
+  if(k==='team'||k==='map'){
+    s[k]=v
+    if(!currentMap())s.map=currentTeam().maps[0].id
+    Object.assign(s,advanced,mapDefaults);archiveMode=archiveQ='';load()
+  }else if(k==='against'){s.against=v;s.series='';resetMap();load()}
+  else{
+    if(k==='skill'){
+      if(v)[s.hero,s.ability]=v.split('|')
+      else s.ability=''
+    }else{s[k]=v;if(k==='hero')s.ability=''}
+    load(true,true)
+  }
+})
+document.addEventListener('input',e=>{
+  if(e.target.id==='search'){
+    archiveQ=e.target.value
+    const tmp=document.createElement('div')
+    tmp.innerHTML=archive(s,s.report)
+    $('workspace').querySelector('.box').replaceWith(tmp.querySelector('.box'))
+  }
+})
+window.addEventListener('popstate',()=>{dialog.close();restore();load(false)})
+async function start(){
+  try{
+    s.cat=await api('catalog')
+    restore();header();await load(false)
+  }catch{ $('workspace').innerHTML=`<div class="zero box">比赛索引载入失败，请检查服务。${btn('home','重新载入','btn')}</div>` }
+}
+if(english)await import('./english.js')
+start()

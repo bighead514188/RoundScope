@@ -1,0 +1,26 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Licensed GRID data, extracts, local results and temporary files
+stl-hackathon-2026-grid-starter/
+data/
+build/
+*.zst
+*.jsonl
+*.csv
+*.parquet
+*.sqlite*
+*.duckdb*
+*.download
+*.exe
+*.zip

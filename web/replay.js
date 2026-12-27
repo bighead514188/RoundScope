@@ -1,5 +1,6 @@
 import {$,icon,ms,avatar,num,btn,zone,side,safe,empty,buyNames,choose} from './ui.js'
-import {zh} from './lexicon.js'
+import {zh,english} from './lexicon.js'
+import {glyph} from './board-icons.js'
 import {radar,zoomable} from './radar.js'
 const labels={
   'round-ended-freezetime':'屏障降下','team-won-round':'回合判胜',
@@ -28,7 +29,8 @@ export function reviewMarkup(data,cat){
       <input type="range" id="seek" min="0" max="${r.duration_ms}" step="1" value="0" aria-label="回合时刻">
       ${btn('step',icon('arrow',14),'quiet',1,'下一时间片')}
       <b id="clock"></b>${choose('speed','2',['1','2','4','8'].map(x=>[x,x+'×']),'播放倍速')}</div>
-      <div class="replay-note"><span class="mint">● ${safe(r.team_name)}</span><span class="red">● ${safe(r.opponent_name)}</span>仅显示未过期坐标，点击事件定位时刻</div>
+      <div class="replay-note"><span class="mint">● ${safe(r.team_name)}</span><span class="red">● ${safe(r.opponent_name)}</span>仅显示未过期坐标，点击事件定位时刻
+        ${btn('fromReplay',glyph('board',15)+(english?'Open positions in board':'在战术板推演'),'to-board push')}</div>
       <div id="lineups"></div>
     </div>
     <div class="event-panel">
@@ -73,6 +75,8 @@ function draw(at,selected=null,scroll=true){
   const relevant=selected!=null?data.events[selected]:null
   const outside=relevant&&(relevant.phase==='buy'||(relevant.phase==='post'&&relevant.kind!=='team-won-round'))
   const frame=data.frames.findLast(f=>f.t<=t)
+  active.frame=outside?null:frame
+  document.querySelector('[data-act=fromReplay]').disabled=!active.frame?.players.some(p=>p.xy&&p.alive!==false)
   const index=selected??Number(logs.findLast(n=>data.events[n.dataset.v].elapsed_ms<=t&&data.events[n.dataset.v].phase!=='buy')?.dataset.v??-1)
   if(active.highlight!==index){
     const item=logs.find(n=>Number(n.dataset.v)===index)
@@ -106,6 +110,28 @@ export function activate(data,point){
   timeline(); draw(point?.t??0,event>=0?event:null)
   $('seek').oninput=e=>{pause();draw(+e.target.value)}
   for(const k of ['etype','owner'])document.querySelector(`[data-choice="${k}"]`).onchange=()=>{pause();timeline();draw(active.t)}
+}
+export async function snapshotPlan(){
+  if(!active?.frame)return
+  pause()
+  const {data,frame}=active,r=data.round
+  const {newPlan,savePlan}=await import('./board-store.js')
+  const {abilities}=await import('./abilities.js')
+  const plan=newPlan(r.map_name,`${zh(r.map_name)} · ${r.team_name} vs ${r.opponent_name} · R${r.round_no}`.slice(0,64))
+  const step=plan.steps[0]
+  for(const p of data.players){
+    const pos=frame.players.find(s=>s.player_id===p.player_id)
+    const agent=p.agent?.toLowerCase().replace(/[^a-z]/g,'')
+    if(!pos?.xy||pos.alive===false||!Object.hasOwn(abilities,agent))continue
+    const [x,y]=pos.xy.map(n=>n*1000)
+    step.items.push({kind:'agent',x,y,agent,width:5,color:p.side==='attacker'?'#55efc4':'#ff697d'})
+  }
+  if(!step.items.length)return
+  step.title=(english?'Snapshot · ':'复盘切片 · ')+(frame.t/1000).toFixed(1)+'s'
+  step.note=`GRID · ${r.series_id} / ${r.session_no} / ${r.game_id} / R${r.round_no} · ${r.patch} · ${frame.t} ms · ${step.items.length}/${data.players.length} `+
+    (english?'valid positions. Mint attacks, red defends. Facing unknown.':'个有效站位。青色进攻，红色防守。未记录朝向。')
+  savePlan(plan)
+  return plan.id
 }
 function pause(){
   clearInterval(timer);timer=null

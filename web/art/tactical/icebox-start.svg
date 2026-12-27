@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="2000" height="2000">
+<!-- Modified for RoundScope: registered coordinates and custom geometry layers.
+Icarus / Copyright 2026 Dara Adedeji / Apache-2.0 / see /icarus.html -->
+<g transform="matrix(0.00000000 2.14536129 -2.14536129 0.00000000 1037.35532660 74.45545733)" fill-rule="evenodd" stroke-linejoin="round" stroke-linecap="round">
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="165.89" y="315.74" width="13.75" height="4"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="225.69" y="298" width="27.5" height="4"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="292.06" y="309" width="22.5" height="4"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="353.94" y="309" width="21.5" height="4"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="163" y="332.56" width="4" height="9"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="78" y="257.44" width="4" height="11.12"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="78" y="280.56" width="4" height="16.25"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="127.13" y="203.75" width="4" height="11.12"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="160" y="168" width="6.1" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="180.19" y="168" width="11.62" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="206.06" y="168" width="22.38" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="244.31" y="171" width="21" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="299.69" y="171" width="15.5" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="316.19" y="168.05" width="43.38" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="360.56" y="171" width="25.38" height="4"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.005195 1.000000)"><path d="M350 210C350 211.105 349.105 212 348 212C346.895 212 346 211.105 346 210C346 208.895 346.895 208 348 208C349.105 208 350 208.895 350 210Z"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.005195 1.000000)"><path d="M120 288C120 289.105 119.105 290 118 290C116.895 290 116 289.105 116 288C116 286.895 116.895 286 118 286C119.105 286 120 286.895 120 288Z"/></g></g>
+</g></svg>

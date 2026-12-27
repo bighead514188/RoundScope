@@ -144,7 +144,6 @@ dialog::backdrop{background:#030810b8;backdrop-filter:blur(5px)}
 .review{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(310px,1fr);gap:20px}
 .playback{position:relative;min-width:0}
 .review-map{border:1px solid var(--line);border-radius:8px;min-height:0;height:clamp(300px,43vh,550px)}
-.review-map .plot{width:min(96cqw,103cqh);height:min(96cqw,103cqh)}
 .review-map .labels{opacity:.5}.review-map canvas{cursor:grab}
 #frame-status{position:absolute;left:12px;top:12px;background:#0b131de0;border-radius:5px;padding:6px 10px;font-size:12px;font-weight:550}
 #frame-status span{font:700 15px var(--nums)}
@@ -159,6 +158,8 @@ dialog::backdrop{background:#030810b8;backdrop-filter:blur(5px)}
 .controls b{font:700 16px var(--nums)}
 .controls select{height:30px;padding-left:8px}
 .replay-note{display:flex;gap:11px;align-items:center;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.to-board{color:var(--mint);white-space:nowrap;gap:5px;min-height:24px}
+.to-board:disabled{color:var(--dim);cursor:default}
 #lineups{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
 .fighter{margin-top:5px;font-size:12px;min-width:0;line-height:1.25}
 .fighter.out{opacity:.45}
@@ -313,6 +314,25 @@ dialog::backdrop{background:#030810b8;backdrop-filter:blur(5px)}
   .matrix{grid-template-columns:51px repeat(var(--levels),minmax(0,1fr));padding-inline:8px}
   .cell b{font-size:14px}
   .archiveFilter input{max-width:154px}
+}
+@media(min-width:931px) and (max-width:1460px){
+  .top-inner{gap:1.75vw}nav{gap:1.45vw}.actions{gap:12px}
+}
+@media(min-width:931px) and (max-width:1240px){
+  nav button>.ico{display:none}
+  .actions .solid span{display:none}
+}
+@media(max-width:930px){
+  .top-inner{grid-template-columns:1fr auto auto}
+  .open-board{grid-column:2;grid-row:1;font-size:13px}
+  .actions{grid-column:3}
+}
+@media(max-width:610px){
+  .actions .solid span,.open-board svg{display:none}
+  .top-inner{column-gap:12px}
+}
+@media(max-width:370px){
+  .top-inner .brand span{display:none}
 }
 @media print{
   :root{color-scheme:light;--text:#152535;--muted:#32414e;--line:#ccd7de;--mint:#09665c}

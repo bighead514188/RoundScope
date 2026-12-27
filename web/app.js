@@ -3,7 +3,8 @@ import {zh,english} from './lexicon.js'
 import {overview,mapView,compare,tactics,roster,spatialDetails,mapFoot,registry,playerInfo,games,followUp} from './views.js'
 import {readMark,editor,saveMark} from './notes.js'
 import {zoomable,plot} from './radar.js'
-import {reviewMarkup,activate,playAction,stop} from './replay.js'
+import {reviewMarkup,activate,playAction,stop,snapshotPlan} from './replay.js'
+import {glyph} from './board-icons.js'
 
 const tabs={overview:'战术总览',map:'技能地图',users:'选手与经济',brain:'战术模式',chart:'对照分析',replay:'回合档案'}
 const mapDefaults={hero:'',caster:'',ability:'',window:'opening',layer:'utility',at:'0',view:'heat'}
@@ -51,6 +52,7 @@ function header(){
   const count=Object.keys(advanced).filter(k=>s[k]).length
   $('top').innerHTML=`<div class="top-inner">${btn('home','<img src="/mark.svg" alt=""><span>ROUND<em>SCOPE</em></span>','brand','','回到首页')}
     <nav>${Object.keys(tabs).map(k=>btn('tab',icon(k,17)+tabs[k],s.page===k?'current':'',k)).join('')}</nav>
+    ${btn('board',glyph('board',17)+(english?'Board':'战术板'),'open-board')}
     <div class="actions">${btn('data','<i class="beacon"></i><span>数据中心</span>'+icon('data',17),'data','','数据中心')}
     ${btn('language',english?'中文':'EN','locale','',english?'切换为中文':'English')}${btn('help',icon('help',19),'quiet','','帮助与分析口径')}${btn('export',icon('export',16)+'<span>导出简报</span>','btn solid','','导出简报')}</div></div>`
   const n=d?.n??'…'
@@ -235,6 +237,21 @@ document.addEventListener('click',async ev=>{
       else next.searchParams.set('lang','en')
       location.href=next.href;break}
     case 'tab':changePage(v);break
+    case 'fromReplay':
+    case 'board':{
+      const q=new URLSearchParams({map:s.map,back:stateUrl()})
+      if(act==='fromReplay'){
+        try{
+          const id=await snapshotPlan()
+          if(!id)return
+          q.set('id',id)
+        }catch{
+          return window.alert(english?'Could not save the snapshot. Check browser storage.':'无法创建推演，请检查浏览器本地存储空间。')
+        }
+      }
+      if(english)q.set('lang','en')
+      location.href='/board.html?'+q
+      break}
     case 'side':s.side=v;resetMap();load();break
     case 'filters':filters();break
     case 'reset':dialog.close();Object.assign(s,advanced,mapDefaults,{side:''});archiveQ=archiveMode='';load();break

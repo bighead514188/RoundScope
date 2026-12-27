@@ -1,3 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" fill="#56edc6">
-<path d="M2 9 13 3h25L25 21H13l5-7h4l3-4H12l-8 11zM42 35l-11 6H6l13-18h12l-5 7h-4l-3 4h13l8-11z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="#55efc4">
+  <title>RoundScope · PRISM</title>
+<path d="M0 26h33l-6 7H15l-4 5 5 19 9 8h8l10-14h14l10 14h8l9-8 5-19-4-5H34l6-7h60l-8 36-14 12H62L52 60h-4L38 74H22L8 62Z"/>
+  <path d="M17 40 19 38H57l-7 8H40L30 60h-3l-6-6Z"/>
+  <path d="M64 38H81L83 40 79 54 73 60h-3L60 46h-3Z" fill="#269683"/>
+  <path d="M64 38h10L62.5 49.5 60 46h-3Z" fill="#f2f6fe"/>
 </svg>

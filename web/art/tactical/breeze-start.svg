@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="2000" height="2000">
+<!-- Modified for RoundScope: registered coordinates and custom geometry layers.
+Icarus / Copyright 2026 Dara Adedeji / Apache-2.0 / see /icarus.html -->
+<g transform="matrix(2.10318451 0.00000000 0.00000000 2.10318451 30.35099069 -6.28903700)" fill-rule="evenodd" stroke-linejoin="round" stroke-linecap="round">
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="199.96" y="303.36" width="26.38" height="3.99"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="283.55" y="304.36" width="6.12" height="3.99"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><path d="M324.42 332.79L331.02 342.81L327.23 344.31L321.09 334.98Z"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="92.44" y="253.46" width="18.88" height="3.99"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="42.3" y="198.58" width="19.5" height="3.99"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="159.14" y="130.76" width="3.99" height="22.62"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="203.04" y="97.22" width="3.99" height="9.38"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><path d="M309.82 214.93L309.82 233.17L305.83 228.92L305.83 210.93Z"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><path d="M364.83 254.46L425.56 254.46L424.17 258.45L364.83 258.45Z"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="88.29" y="302.9" width="3.99" height="19.88"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.000000 0.997890)"><path d="M355 302C355 303.105 354.105 304 353 304C351.895 304 351 303.105 351 302C351 300.895 351.895 300 353 300C354.105 300 355 300.895 355 302Z"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.000000 0.997890)"><path d="M54 228C54 229.105 53.1046 230 52 230C50.8954 230 50 229.105 50 228C50 226.895 50.8954 226 52 226C53.1046 226 54 226.895 54 228Z"/></g></g>
+</g></svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="2000" height="2000">
+<!-- Modified for RoundScope: registered coordinates and custom geometry layers.
+Icarus / Copyright 2026 Dara Adedeji / Apache-2.0 / see /icarus.html -->
+<g transform="matrix(0.00000000 -2.13779481 2.13779481 0.00000000 -4.74687136 922.69955889)" fill-rule="evenodd" stroke-linejoin="round" stroke-linecap="round">
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="71.08" y="324.15" width="4" height="14"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="150.15" y="332.78" width="16.62" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="187.17" y="224.03" width="14.38" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="117" y="235.43" width="31.25" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="28.32" y="241.57" width="18.38" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="313.15" y="218.65" width="4" height="13.62"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="360.18" y="238.06" width="15.62" height="4"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="215.36" y="322.37" width="14.5" height="4"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="233.47" y="331.03" width="38.38" height="4"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.000000 0.997890)"><path d="M42 332C42 333.105 41.1046 334 40 334C38.8954 334 38 333.105 38 332C38 330.895 38.8954 330 40 330C41.1046 330 42 330.895 42 332Z"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.000000 0.997890)"><path d="M371 264C371 265.105 370.105 266 369 266C367.895 266 367 265.105 367 264C367 262.895 367.895 262 369 262C370.105 262 371 262.895 371 264Z"/></g></g>
+</g></svg>

@@ -142,10 +142,15 @@ container-type:size;--iz:1}
 .radar:before,.radar:after{pointer-events:none;content:"";height:100%;width:10px;position:absolute;left:0;background:repeating-linear-gradient(transparent 0 15px,#38505c66 15px 16px);z-index:-1}
 .radar:after{left:auto;right:0}
 .ticks{position:absolute;inset:14px;pointer-events:none;opacity:.38;z-index:-1;--l:linear-gradient(#648399,#648399);background:var(--l) left top,var(--l) right top,var(--l) left bottom,var(--l) right bottom,var(--l) left top,var(--l) right top,var(--l) left bottom,var(--l) right bottom;background-size:10px 1px,10px 1px,10px 1px,10px 1px,1px 10px,1px 10px,1px 10px,1px 10px;background-repeat:no-repeat}
-.plot{width:min(96cqw,108cqh);height:min(96cqw,108cqh);position:absolute;user-select:none}
+.plot{width:min(96cqw,98cqh);height:min(96cqw,98cqh);position:absolute;user-select:none}
 .plot img,.plot canvas,.pieces,.labels{width:100%;height:100%;position:absolute;left:0;top:0}
-.plot>img{filter:brightness(.72) sepia(.66) hue-rotate(160deg) saturate(1.4) drop-shadow(0 6px 12px #030a1066);pointer-events:none}
+.plot>img{pointer-events:none}
+.labels b{position:absolute;transform:translate(-50%,-50%) scale(var(--iz));color:#e8f1f7;text-shadow:0 1px 3px #101a24,0 0 4px #000;font-size:11px;white-space:nowrap;opacity:0}
+.radar.with-names .labels,.radar.with-names .labels b{opacity:1}
+.zoom button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+.open-board{font-size:14px;gap:7px;color:var(--mint);white-space:nowrap}
 .plot canvas{cursor:crosshair}
+.radar:not(.scatter) .plot canvas{opacity:.85}
 .labels,.pieces{pointer-events:none}
 .labels span,.piece,.cast-marker{position:absolute;transform:translate(-50%,-50%) scale(var(--iz))}
 .labels span{font:700 16px var(--nums);color:#f5f9ff;display:grid;place-items:center;width:25px;height:25px;background:#08131fba;border:1px solid #e5f2ff99;box-shadow:0 3px 12px #09122155;border-radius:4px}

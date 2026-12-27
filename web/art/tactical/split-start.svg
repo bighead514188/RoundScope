@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="2000" height="2000">
+<!-- Modified for RoundScope: registered coordinates and custom geometry layers.
+Icarus / Copyright 2026 Dara Adedeji / Apache-2.0 / see /icarus.html -->
+<g transform="matrix(0.00000000 -1.99507866 1.99507866 0.00000000 16.61080593 973.98522251)" fill-rule="evenodd" stroke-linejoin="round" stroke-linecap="round">
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="67.94" y="303" width="11.25" height="4"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="80.19" y="303" width="34.62" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="17.48" y="216.33" width="22.38" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><path d="M294.94 199L333.03 199L331.48 203L294.94 203Z"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="373.56" y="202.64" width="16" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="224.81" y="208" width="9" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="165" y="223.69" width="4" height="15.5"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="404.94" y="275" width="27.25" height="4"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="149" y="289.06" width="4" height="30.38"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="278" y="288.44" width="4" height="15.62"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.004301 1.000000)"><path d="M32 262C32 263.105 31.1046 264 30 264C28.8954 264 28 263.105 28 262C28 260.895 28.8954 260 30 260C31.1046 260 32 260.895 32 262Z"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.004301 1.000000)"><path d="M382 240C382 241.105 381.105 242 380 242C378.895 242 378 241.105 378 240C378 238.895 378.895 238 380 238C381.105 238 382 238.895 382 240Z"/></g></g>
+</g></svg>

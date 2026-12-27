@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="2000" height="2000">
+<!-- Modified for RoundScope: registered coordinates and custom geometry layers.
+Icarus / Copyright 2026 Dara Adedeji / Apache-2.0 / see /icarus.html -->
+<g transform="matrix(0.00000000 -2.18205263 2.18205263 0.00000000 -7.86768530 921.43524120)" fill-rule="evenodd" stroke-linejoin="round" stroke-linecap="round">
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="154" y="321.94" width="4" height="12.62"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="223" y="296.31" width="4" height="12.12"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="269.69" y="305" width="32.25" height="4"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="90.69" y="282" width="25.75" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="42.44" y="218" width="19.5" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="324.31" y="243" width="19.38" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="261.71" y="200.3" width="4" height="12"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="120.56" y="180.93" width="4" height="12.12"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="186.81" y="154" width="12.62" height="4"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.005195 1.000000)"><path d="M105 245C105 246.105 104.105 247 103 247C101.895 247 101 246.105 101 245C101 243.895 101.895 243 103 243C104.105 243 105 243.895 105 245Z"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.005195 1.000000)"><path d="M335 284C335 285.105 334.105 286 333 286C331.895 286 331 285.105 331 284C331 282.895 331.895 282 333 282C334.105 282 335 282.895 335 284Z"/></g></g>
+</g></svg>

@@ -6,7 +6,7 @@ RoundScope 让教练从队伍习惯直接跳到原回合。支持敌队侦察、
 
 ## 直接使用
 
-本机工作目录已有 `build/arena.duckdb`。双击 `build/RoundScope.exe` 即可打开浏览器，保持控制台运行。也可在项目根目录双击 `start.cmd` 运行源码。按 Ctrl+C 停止。浏览器右上角可切换语言。
+本机工作目录已有 `build/arena.duckdb`。双击项目根目录的 `start.cmd` 运行当前源码，或运行本地新打包的 `build/RoundScope-Board.exe`。保持控制台运行，按 Ctrl+C 停止。浏览器右上角可切换语言。旧的 1.0 发行包保留发布时的界面。
 
 | 工作台 | 可以完成的判断 |
 | --- | --- |
@@ -16,6 +16,15 @@ RoundScope 让教练从队伍习惯直接跳到原回合。支持敌队侦察、
 | 战术模式 | 复查 5 秒补枪、开局双人施法、同伴间距、重复开局和技能首次释放时间 |
 | 对照分析 | 核对同英雄开局使用率差异、独立对照、未命中回合、上回合结果、近期变化和按系列赛留出的模型误差 |
 | 回合档案 | 逐秒查看双边阵容、位置、血量与事件。按日期、对手和笔记搜索，可收藏并导出简报 |
+| [战术板](http://127.0.0.1:8765/board.html) | 自选地图、英雄、技能与道具。分阶段画路线、记录分工、演示和导出。也可从复盘带入当前切片的可见站位 |
+
+### 战术板与地图
+
+战术板独立于分析样本和筛选条件。编辑结果保存在当前站点的浏览器本地存储。先导出 JSON 再换浏览器或端口。使用方法见[教练速查](docs/coach.md)。导出含比赛位置的战术时请遵守原始数据的使用范围。
+
+技能地图、回合复盘和战术板共享 13 张静态矢量底图。几何及坐标校准改编自 [Icarus](https://github.com/SunkenInTime/icarus/tree/9dc88d39723ed49a90118ec0c3a949097b20ae18)，保留[来源、修改说明与 Apache 2.0 许可](web/icarus.html)。英雄及技能图标、地图点位来自 Valorant-API。当前底图不按赛事历史版本切换。
+
+仓库包含离线素材。需要重建时可用 `python tools/build_callouts.py`、`python tools/fetch_abilities.py` 和 `python tools/build_tactical_maps.py`。后两项在本地无缓存时需要联网。几何重建另需 NumPy、Shapely 2.x，日常启动不需要这两个包。启动本地服务后使用 `python tools/check_board.py` 做浏览器验收。
 
 ### 一条复核路径
 

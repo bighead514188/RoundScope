@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="2000" height="2000">
+<!-- Modified for RoundScope: registered coordinates and custom geometry layers.
+Icarus / Copyright 2026 Dara Adedeji / Apache-2.0 / see /icarus.html -->
+<g transform="matrix(1.96747310 0.00000000 0.00000000 1.96747310 20.98645906 33.42926140)" fill-rule="evenodd" stroke-linejoin="round" stroke-linecap="round">
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="158" y="393.06" width="4" height="19.62"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="290" y="418.19" width="4" height="33.5"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="299" y="29.69" width="4" height="33"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="134.48" y="45.94" width="51.38" height="4" transform="rotate(45 160.17 47.94)"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="62" y="163.94" width="4" height="14.12"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="97.97" y="214.68" width="19" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="46.06" y="296" width="22.38" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="395.04" y="327.66" width="21.75" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="376.56" y="165" width="25.88" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="328" y="260.94" width="4" height="19.62"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="290" y="301.06" width="4" height="14.12"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.004367 1.000000)"><path d="M354 137C354 138.105 353.105 139 352 139C350.895 139 350 138.105 350 137C350 135.895 350.895 135 352 135C353.105 135 354 135.895 354 137Z"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.004367 1.000000)"><path d="M134 154C134 155.105 133.105 156 132 156C130.895 156 130 155.105 130 154C130 152.895 130.895 152 132 152C133.105 152 134 152.895 134 154Z"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.004367 1.000000)"><path d="M82 360C82 361.105 81.1046 362 80 362C78.8954 362 78 361.105 78 360C78 358.895 78.8954 358 80 358C81.1046 358 82 358.895 82 360Z"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.004367 1.000000)"><path d="M378 372C378 373.105 377.105 374 376 374C374.895 374 374 373.105 374 372C374 370.895 374.895 370 376 370C377.105 370 378 370.895 378 372Z"/></g></g>
+</g></svg>

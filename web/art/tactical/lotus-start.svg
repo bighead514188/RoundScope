@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="2000" height="2000">
+<!-- Modified for RoundScope: registered coordinates and custom geometry layers.
+Icarus / Copyright 2026 Dara Adedeji / Apache-2.0 / see /icarus.html -->
+<g transform="matrix(1.78416025 0.00000000 0.00000000 1.78416025 53.95262891 86.01538779)" fill-rule="evenodd" stroke-linejoin="round" stroke-linecap="round">
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="376.69" y="198" width="25.88" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="448.56" y="193.11" width="4" height="44.38"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="186.5" y="352.69" width="4" height="28.5"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><path d="M190.5 397.69L190.5 425.64L186.5 423.73L186.5 397.69Z"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="327.69" y="325" width="16.75" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="89.5" y="242.69" width="4" height="25.5"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="204.44" y="236" width="20.12" height="4"/></g></g>
+<g fill="#64f4c8" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="241.31" y="353" width="19.38" height="4"/></g></g>
+<g fill="#ff7684" opacity=".79"><g transform="scale(1.000000 1.000000)"><rect x="334.91" y="200.81" width="4" height="9.88"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.000000 1.000000)"><path d="M412.5 221C412.5 222.105 411.605 223 410.5 223C409.395 223 408.5 222.105 408.5 221C408.5 219.895 409.395 219 410.5 219C411.605 219 412.5 219.895 412.5 221Z"/></g></g>
+<g fill="#172633" stroke="#e5e7ff" stroke-width="1.5"><g transform="scale(1.000000 1.000000)"><path d="M102.5 316C102.5 317.105 101.605 318 100.5 318C99.3954 318 98.5 317.105 98.5 316C98.5 314.895 99.3954 314 100.5 314C101.605 314 102.5 314.895 102.5 316Z"/></g></g>
+</g></svg>

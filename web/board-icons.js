@@ -1,0 +1,65 @@
+const ring = 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z'
+const shackleBody = 'M5 10h14v11H5ZM12 14v3'
+
+const paths = {
+  select: 'M4 3l16 9-7 1.5L10 21Z',
+  hand: 'M6 12V6a1.75 1.75 0 0 1 3.5 0v5M9.5 6V4a1.75 1.75 0 0 1 3.5 0v7m0-5a1.75 1.75 0 0 1 3.5 0v6m0-4a1.75 1.75 0 0 1 3.5 0v6c0 4-2.5 7.5-7 7.5H12c-3 0-4.5-1.5-6-4l-3-5a1.6 1.6 0 0 1 2.5-2L6 12',
+  pen: 'M3 21l1.4-5.6L16.6 3.2a1.7 1.7 0 0 1 2.4 0L20.8 5a1.7 1.7 0 0 1 0 2.4L8.6 19.6ZM14 6l4 4',
+  arrow: 'M4 20 20 4M9 4h11v11',
+  line: 'M4 20 20 4',
+  dash: 'M4 20l2-2m3-3 3-3m3-3 5-5M10 4h10v10',
+  circle: ring,
+  rect: 'M3 5h18v14H3Z',
+  text: 'M4 8V4h16v4M12 4v16m-4 0h8',
+  pin: 'M19 9c0 5-7 12-7 12S5 14 5 9a7 7 0 0 1 14 0ZM14.5 9a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z',
+  number: ring + 'M9.5 10 12 8v8m-2.5 0h5',
+  erase: 'M8 20l-5-5L15 3l6 6-11 11ZM8 10l7 7m-5 3h11',
+  trash: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+  undo: 'M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2',
+  redo: 'M15 4l6 6-6 6m6-6H10a7 7 0 0 0-7 7v2',
+  plus: 'M4 12h16M12 4v16',
+  minus: 'M4 12h16',
+  center: 'M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
+  flip: 'M3 10a9 9 0 0 1 16-3l2 3m0-6v6h-6m6 4a9 9 0 0 1-16 3l-2-3m0 6v-6h6',
+  expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+  collapse: 'M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3',
+  download: 'M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5',
+  upload: 'M12 15V3M7 8l5-5 5 5M3 15v5h18v-5',
+  image: 'M3 4h18v16H3ZM3 17l5-5 4 4 5-6 4 4M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0Z',
+  copy: 'M8 8h13v13H8ZM4 16H3V3h13v1',
+  eye: 'M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+  eyeOff: 'M3 3l18 18M6.5 6.5Q4 8 2 12q6 9 14 7M10 5q7-1 12 7l-2.5 3.5M9.9 9.9a3 3 0 0 0 4.2 4.2',
+  layers: 'M2 8l10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5',
+  save: 'M4 3h12l5 5v13H4ZM8 3v6h7V3M8 21v-7h9v7',
+  chevron: 'M5 9l7 7 7-7',
+  prev: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
+  close: 'M5 5l14 14M19 5 5 19',
+  check: 'M4 12l5 5L20 6',
+
+  spike: 'M9 3h6l2 4v4l3 3v6H4v-6l3-3V7ZM7 7l5 4 5-4M7 11l5 6 5-6M12 17v3',
+  smoke: 'M3 17a9 9 0 1 1 18 0M2 17h20M7 21h10M7 13q2-5 7-5',
+  flash: 'M12 2l2 7 7-4-4 7 5 2-7 1-2 7-3-7-8 3 5-7-4-5 7 2Z',
+  fire: 'M11 2q6 4 5 10l3-3c4 8-1 13-7 13S1 16 6 9l2 3q4-4 3-10ZM9 21q-1-4 3-7 4 4 3 7',
+  recon: 'M20.5 9A9 9 0 1 1 15 3.5M17 12a5 5 0 1 1-5-5M12 12l8-8',
+  wall: 'M2 5h20v14H2ZM2 10h20M2 14h20M8 5v5m8-5v5m-4 0v4m-4 0v5m8-5v5',
+  trap: 'M3 5v14M21 5v14M3 12h5l4-4 4 4h5M8 12l4 4 4-4M12 3v1m0 16v1',
+  target: 'M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM12 2v5m0 10v5M2 12h5m10 0h5M12 12h.01',
+  timer: 'M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM9 2h6m-3 0v4m6 2 2-2m-8 8 3-4',
+  board: 'M3 4h18v14H3ZM12 18v3m-4 0h8M6 14l5-5 3 3 4-4m-4 0h4v4',
+  pointer: 'M3 17l8-8 4 4-8 8ZM14 10l3-3m-5-4v2m7 7h2M20 4l1-1',
+  menu: 'M3 6h18M3 12h18M3 18h18',
+  help: ring + 'M9 9a3 3 0 1 1 4.6 2.5Q12 12.5 12 14m0 3h.01',
+  folder: 'M3 5h7l2 3h9v12H3Z',
+  play: 'M6 3l15 9-15 9Z',
+  pause: 'M6 4h4v16H6ZM14 4h4v16h-4Z',
+  grid: 'M3 3h18v18H3ZM9 3v18m6-18v18M3 9h18M3 15h18',
+  lock: shackleBody + 'M8 10V7a4 4 0 0 1 8 0v3',
+  unlock: shackleBody + 'M8 10V7a4 4 0 0 1 8 0',
+}
+
+export function glyph(name, size = 18) {
+  const side = Number(size) > 0 && Number.isFinite(Number(size)) ? Number(size) : 18
+  const d = Object.hasOwn(paths, name) ? paths[name] : paths.help
+  return `<svg class="ico" width="${side}" height="${side}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`
+}

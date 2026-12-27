@@ -1,13 +1,17 @@
 import {$,safe,zone,btn,icon} from './ui.js'
-import {zh} from './lexicon.js'
+import {zh,english} from './lexicon.js'
+import {callouts} from './callouts.js'
+import {glyph} from './board-icons.js'
 
 export function radar(name,marks,replay=false){
   const labels=marks.filter(p=>p.site).map(p=>`<span style="left:${p.xy[0]*100}%;top:${p.xy[1]*100}%">${safe(p.name.split(' ')[0])}</span>`).join('')
+  const areas=(callouts[name]||[]).filter(p=>!p.site).map(p=>`<b style="left:${p.x*100}%;top:${p.y*100}%">${safe(english?p.en:p.zh)}</b>`).join('')
+  const url=callouts[name]?`/art/tactical/${safe(name)}.svg`:`/art/maps/${safe(name)}.png`
   return `<div class="radar ${replay?'review-map':''}" id="${replay?'replay-map':'main-map'}">
-    <div class="plot"><img src="/art/maps/${safe(name)}.png" draggable="false" alt="${safe(zh(name))} 地图"><canvas width="640" height="640"></canvas>
-    <div class="labels">${labels}</div><div class="pieces"></div></div>
+    <div class="plot"><img src="${url}" draggable="false" alt="${safe(zh(name))} 地图"><canvas width="640" height="640"></canvas>
+    <div class="labels">${labels}${areas}</div><div class="pieces"></div></div>
     <div class="ticks"></div>
-    <div class="zoom">${[['add','放大'],['minus','缩小'],['reset','还原视角']].map(([k,v])=>btn('zoom',icon(k,16),'',k,v)).join('')}</div>
+    <div class="zoom">${btn('zoom',glyph('pin',16),'','names',english?'Area labels · Zoom for more':'点位名称 · 放大查看更多')}${[['add','放大'],['minus','缩小'],['reset','还原视角']].map(([k,v])=>btn('zoom',icon(k,16),'',k,v)).join('')}</div>
     ${replay?'':`<div class="gradient"><span>低</span><i></i><span>高</span></div>`}
   </div>`
 }
@@ -86,9 +90,25 @@ export function zoomable(el){
     surface.style.touchAction=z>1?'none':'pan-y'
   }
   el.querySelectorAll('.zoom button').forEach(b=>b.onclick=()=>{
-    z=b.dataset.v==='reset'?1:Math.max(1,Math.min(3,z+(b.dataset.v==='add'?.5:-.5)))
+    if(b.dataset.v==='names'){
+      b.setAttribute('aria-pressed',el.classList.toggle('with-names'))
+      return
+    }
+    z=b.dataset.v==='reset'?1:Math.max(1,Math.min(5,z+(b.dataset.v==='add'?.5:-.5)))
     apply()
   })
+  function layout(){
+    const bounds=[]
+    for(const node of surface.querySelectorAll('.labels span,.labels b')){
+      node.style.visibility=''
+      const r=node.getBoundingClientRect()
+      if(node.tagName==='B'&&bounds.some(p=>p.left<r.right+2&&p.right>r.left-2&&p.top<r.bottom+1&&p.bottom>r.top-1))
+        node.style.visibility='hidden'
+      else bounds.push(r)
+    }
+  }
+  new ResizeObserver(layout).observe(surface)
+  new MutationObserver(layout).observe(el,{attributes:true,attributeFilter:['style','class']})
   surface.onpointerdown=e=>{
     el.dataset.dragged='no'
     if(z===1)return

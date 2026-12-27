@@ -3,6 +3,21 @@
 from collections import Counter, defaultdict
 from math import sqrt
 
+EARLY_MS = 10_000
+
+
+def complete_opening(row):
+    """Shared eligibility for a tendency card and its map drill-down."""
+    if (row.get("duration_ms") or 0) < EARLY_MS or row.get("casts") is None:
+        return False
+    for event in row["casts"]:
+        ms = event.get("elapsed_ms")
+        if ms is None or ms < 0:
+            return False
+        if ms < EARLY_MS and (not event.get("agent") or not event.get("ability")):
+            return False
+    return True
+
 
 def _wilson(hits, n):
     p, z = hits / n, 1.96
@@ -17,27 +32,19 @@ def _cohorts(rows, wanted=None):
     groups = defaultdict(dict)
     for row in rows:
         ctx = (row.get("map_name"), row.get("side"), row.get("patch"))
-        if not all(ctx) or not row.get("rid") or row.get("casts") is None:
-            continue
-        if (row.get("duration_ms") or 0) < 10000:
+        if not all(ctx) or not row.get("rid"):
             continue
         agents = {p.get("agent") for p in row.get("players") or [] if p.get("agent")}
         if wanted is not None:
             agents = {a for a in agents if (*ctx, a) in wanted}
-        if not agents:
+        if not agents or not complete_opening(row):
             continue
         used = defaultdict(set)
         for e in row["casts"]:
-            ms = e.get("elapsed_ms")
-            if ms is None or ms < 0:
-                break
-            if ms < 10000:
-                if not e.get("agent") or not e.get("ability"):
-                    break
+            if e["elapsed_ms"] < EARLY_MS:
                 used[e["agent"]].add(e["ability"])
-        else:
-            for agent in agents:
-                groups[*ctx, agent][row["rid"]] = (row["team_id"], used[agent])
+        for agent in agents:
+            groups[*ctx, agent][row["rid"]] = (row["team_id"], used[agent])
     return groups
 
 

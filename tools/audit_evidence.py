@@ -24,6 +24,8 @@ def distribution(page, root):
     index, card = next((i, c) for i, c in enumerate(cards)
                        if c["agent"] == "yoru" and c["ability"] == "gatecrash")
     page.locator(f'[data-act="locate"][data-v="{index}"]').click()
+    page.locator('#workspace:not([aria-busy]) [data-choice="window"]').wait_for()
+    assert page.locator('[data-choice="window"]').input_value() == "early_full"
     text = page.locator("#mapfoot").inner_text()
     pair = re.search(r"(\d+)\s*/\s*(\d+)", text)
     if not pair:
@@ -81,21 +83,28 @@ def check_step_pair(paths):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from scout.service import Scout
     series = []
-    for path in paths:
+    for path, expected_step in zip(paths, (1000, 2000)):
         scout = Scout(path)
         try:
+            assert scout.settings["step_ms"] == expected_step
             counts = []
             for at in (0, 5, 10, 15, 20):
                 result = scout.report(dict(team="79", map="lotus", side="defender", layer="op",
                                            at=str(at), mode="spatial"))
-                counts.append(len(result["events"]))
+                present = at * 1000 % expected_step == 0
+                assert (at in scout.settings["op_times"]) == present
+                assert result["sampled"] == present
+                if not present:
+                    assert result["eligible"] is None and result["located"] is None
+                    assert not result["events"] and not result["rids"]
+                counts.append(len(result["events"]) if present else None)
             series.append(counts)
         finally:
             scout.close()
     if series[0] != [2] * 5:
         raise LookupError("Expected a one-second reference snapshot for 2775970 and 2775973")
-    failed = series[1] != series[0]
-    print("REVIEW" if failed else "PASS", "step_pair", "seconds=0,5,10,15,20", *series)
+    failed = series[1] != [2, None, 2, None, 2]
+    print("FAIL" if failed else "PASS", "step_pair", "seconds=0,5,10,15,20", *series)
     return int(failed)
 
 
@@ -116,7 +125,7 @@ def scan_cards(path):
                     cards += 1
                     params = {k: card[k] for k in ("side", "patch", "agent", "ability")}
                     params["hero"] = params.pop("agent")
-                    spatial = scout.report(dict(**scope, **params, window="early",
+                    spatial = scout.report(dict(**scope, **params, window="early_full",
                                                 layer="utility", mode="spatial"))
                     expected = card["hits"], card["n"]
                     actual = len(spatial["rids"]), spatial["eligible"]

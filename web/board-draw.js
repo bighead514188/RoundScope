@@ -103,6 +103,11 @@ function marker(c,o,selected,flip,get){
     if(selected){
       disc(c,r+6);c.strokeStyle='#fff';c.lineWidth=2;c.setLineDash([5,4]);c.stroke()
     }
+    if(o.estimated){
+      c.translate(19,19)
+      disc(c,12);c.fillStyle='#08131f';c.fill()
+      c.fillStyle='#ffd475';c.font='bold 22px Arial';c.fillText('≈',0,1)
+    }
   }
   c.restore()
 }
@@ -132,6 +137,8 @@ export function move(o,dx,dy){
     my=Math.max(-y,Math.min(1000-y,my))
   }
   const copy={...o,x:o.x+mx,y:o.y+my}
+  // A coach's manually placed point no longer represents a replay estimate.
+  if(copy.estimated&&(mx||my))delete copy.estimated
   if(o.points)copy.points=o.points.map(([x,y])=>[x+mx,y+my])
   return copy
 }

@@ -87,9 +87,9 @@ def load_rows(db):
         SELECT s.series_id, s.session_no, s.game_id, s.round_no, s.player_id, s.start_ms,
                s.position_status, s.x_cm, s.y_cm
         FROM player_slices s JOIN round_players p USING(series_id,session_no,game_id,round_no,player_id)
-        WHERE p.start_operator AND s.start_ms IN (0,5000,10000,15000,20000,30000,40000)
+        WHERE p.start_operator AND s.start_ms IN (SELECT unnest(?::INTEGER[]))
         ORDER BY s.start_ms
-    """):
+    """, [[t * 1000 for t in SLICE_TIMES]]):
         p, r = people[key(s), s["player_id"]]
         xy, zone = locate(r["map_name"], s["x_cm"], s["y_cm"])
         r["op"].append(dict(player_id=p["player_id"], player_name=p["player_name"], agent=p["agent"],
@@ -130,6 +130,7 @@ class Scout:
         self.teams = team_catalog(self.universe)
         self.by_team = dict(group_rows(self.universe, "team_id"))
         self.settings = next(records(self.db, "SELECT * FROM settings"))
+        self.settings["op_times"] = [t for t in SLICE_TIMES if t * 1000 % self.settings["step_ms"] == 0]
         self.info = dict(teams=self.teams, maps={m:markers(m) for m in {r["map_name"] for r in self.universe}},
                          sessions=list(records(self.db, "SELECT * FROM sessions ORDER BY series_id, session_no")),
                          settings=self.settings, version="1.0.0", start=self.universe[0]["live_start"][:10],
@@ -166,7 +167,7 @@ class Scout:
             raise ValueError("未知分析方式")
         main = tuple((k,filters[k]) for k in FIELDS if k in filters)
         rows = [r for r in source if matches(r, main)]
-        result = spatial(rows, filters)
+        result = spatial(rows, filters, step_ms=self.settings["step_ms"])
         result["setups"] = setups(rows, result)
         if filters.get("mode") == "spatial":
             return result
@@ -195,6 +196,8 @@ class Scout:
         return self._replay(rid)
 
     def _read_replay(self, rid):
+        from .replay_positions import add_estimates
+
         row = self.rows[rid]
         name = row["map_name"]
         enemy = self.rows[".".join(map(str, (*key(row), row["opponent_id"])))]
@@ -216,5 +219,11 @@ class Scout:
             """, key(row)))
             for e in events:
                 e["xy"], e["zone"] = locate(name, e.pop("cast_x_cm"), e.pop("cast_y_cm"))
+            updates = records(con, """
+                SELECT player_id, available_ms, position_ms, x_cm, y_cm, alive
+                FROM player_updates WHERE (series_id, session_no, game_id, round_no)=(?,?,?,?)
+                ORDER BY available_ms
+            """, key(row))
+            add_estimates(name, frames, events, updates)
         return dict(round=brief(row), players=row["players"] + enemy["players"], events=events,
                     frames=[dict(t=t,players=ps) for t,ps in frames.items()])

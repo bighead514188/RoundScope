@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 def click(page, action, value=None):
@@ -78,7 +78,7 @@ def sketch_copy(page):
         for y in range(100, 500, 50)
     ]
     upload(page, doc)
-    page.wait_for_function("document.querySelector('#name').value === 'Dense sketch'")
+    expect(page.locator("#name")).to_have_value("Dense sketch")
     click(page, "add")
     if page.locator("#steps button").count() == 1:
         assert saved(page)["steps"] == doc["steps"], "Rejected copy altered the original"

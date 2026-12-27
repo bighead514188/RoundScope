@@ -53,8 +53,13 @@ def players(rows):
     for pid, samples in records.items():
         raw = [p for p, _ in samples]
         known = [p["damages"] for p in raw if p["damages"] is not None]
-        weapons = Counter(p["primary_weapon"] or p["sidearm"] or "unknown" for p in raw)
+        # A player can hold both weapons. The economy chart separately prioritizes primaries.
+        weapons = Counter()
+        for p in raw:
+            held = (p["primary_weapon"], p["sidearm"])
+            weapons.update(sorted({w for w in held if w}) or ["unknown"])
         agents = Counter(p["agent"] for p in raw)
+        op_agents = Counter(p["agent"] for p in raw if p["start_operator"])
         totals = {key: sum(p[key] for p in raw if p[key] is not None)
                   for key in ("kills", "deaths", "assists", "first_kill", "first_death",
                               "start_operator", "planted", "defused")}
@@ -63,7 +68,8 @@ def players(rows):
         result.append(dict(**totals, id=pid, name=raw[-1]["player_name"], n=len(raw),
                            kd=ratio(totals["kills"], totals["deaths"]),
                            damage=mean(known) if known else None, damage_n=len(known),
-                           agents=agents.most_common(), weapons=weapons.most_common(),
+                           agents=agents.most_common(), op_agents=op_agents.most_common(),
+                           weapons=weapons.most_common(),
                            rids=[r["rid"] for _, r in samples],
                            op_rids=[r["rid"] for p, r in samples if p["start_operator"]],
                            fk_rids=[r["rid"] for p, r in samples if p["first_kill"]]))

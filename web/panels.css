@@ -150,7 +150,11 @@ dialog::backdrop{background:#030810b8;backdrop-filter:blur(5px)}
 .piece{display:grid;place-items:center;z-index:2}
 .piece .avatar{border-radius:50%;outline:2px solid var(--mint);box-shadow:0 0 10px #070c16}
 .piece.enemy .avatar{outline-color:var(--red)}
-.piece>span:last-child{font:600 10px/1.2 var(--font);position:absolute;top:27px;border-radius:4px;background:#0c1015ca;padding:2px 5px}
+.piece.estimated .avatar{outline-style:dashed;outline-offset:2px}
+.piece.estimated>span:last-child{color:#ffdc8a}
+.estimates{display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:#ffdc8a}
+.estimates input{margin:0;accent-color:var(--mint)}
+.piece>span:last-child{font:600 10px/1.2 var(--font);white-space:nowrap;position:absolute;top:27px;border-radius:4px;background:#0c1015df;padding:2px 5px}
 .cast-marker{z-index:3;filter:drop-shadow(0 0 3px #0b1017);color:#c3edff}
 .controls{padding:13px 0 9px}
 .controls .btn{height:32px;width:38px;padding:0}

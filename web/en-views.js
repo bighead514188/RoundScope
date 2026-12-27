@@ -1,5 +1,6 @@
 // Run these on complete text nodes and decoded attributes before matching terms.
 export const rules = [
+  [/^(\d+) 秒 · 未采样$/, '$1s · Not sampled'],
   [/近 (\d+) 个有样本的地图局，按时间升序/g, 'Last $1 maps with data, oldest first'],
   [/涉及 (\d+) 场系列赛/g, 'Across $1 series'],
   [/本队 (\d+) 场系列赛。/g, 'Team sample of $1 series. '],
@@ -20,6 +21,10 @@ export const terms = {
   '进攻': 'Attack', '防守': 'Defense', '全阵营': 'Both sides', '攻防双方': 'Both sides',
   '手枪局': 'Pistol', '节省': 'Eco', '轻装': 'Light', '混装': 'Mixed', '全装': 'Full', '未知': 'Unknown',
   '前 20 秒': 'First 20s', '0 – 10 秒': '0–10s', '10 – 20 秒': '10–20s',
+  '前 10 秒 · 排除短回合': 'First 10s · Full window',
+  '主副武器分别计数，同一回合可以同时持有两种武器。': 'Primaries and sidearms count separately. A round can include both.',
+  '仅统计时长达到 10 秒的回合': 'Only rounds lasting at least 10s',
+  '该时刻未采样，请选择其他时刻': 'No sample at this time. Select another time.',
   '20 – 40 秒': '20–40s', '40 秒后': '40s+', '整回合': 'Full round', '准备阶段': 'Buy phase',
   '当前范围无可用样本': 'No data in this range',
   '查看回合证据': 'Review rounds', '全部样本': 'All rounds', '查看样本与分母': 'See hits and eligible rounds',

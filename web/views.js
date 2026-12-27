@@ -52,7 +52,8 @@ export function mapPanel(s,d,large){
   const tabs=`<div class="seg mini">${[['heat','热力'],['dot','散点']].map(([k,v])=>btn('display',icon(k,15)+v,view===k?'active':'',k)).join('')}</div>`
   const mode=op?'开局大狙持有者位置':view==='dot'?'技能释放散点图':'技能释放热图'
   const t=op?'开局记录到持有 Operator 的选手在指定时刻的位置。可能已经换枪，不能据此认定架枪。':'位置为技能释放者的插值位置，并非技能落点。颜色反映当前视图内的相对密度，点击热点查看回合。'
-  const timeOpts=op?[0,5,10,15,20,30,40].map(v=>[String(v),v+' 秒']):Object.entries(windows)
+  const timeOpts=op?s.cat.settings.op_times.map(v=>[String(v),v+' 秒']):Object.entries(windows)
+  if(op&&d.spatial.sampled===false)timeOpts.unshift([s.at,s.at+' 秒 · 未采样'])
   return `<section class="box mapbox ${large?'large':''}">${title(mode,'map',`<div class="row">${tabs}${large?'':btn('tab',icon('focus'),'quiet','map','打开技能地图')}</div>`,t)}
     <div class="mapfilters">${op?'':heroSelect+skills}${large?ply:''}${choose(op?'at':'window',op?s.at:s.window,timeOpts,'时间范围')}</div>
     <div class="mapwrap">${radar(s.map,s.cat.maps[s.map])}
@@ -64,9 +65,9 @@ export function spatialDetails(s){
   const d=s.report.spatial,op=s.layer==='op'
   const detail=`<div class="blocklist">${d.zones.slice(0,7).map((z,i)=>evidence('区域 · '+zone(z.zone),z.rids,
     `<span class="rank">${String(i+1).padStart(2,'0')}</span><div class="grow"><strong>${zone(z.zone)}</strong>${bar(z.n/(d.zones[0].n||1))}</div>
-    <span class="region-count"><b>${z.n}</b><small>${pct(z.n/d.located)}</small></span>`,'region')).join('')||empty('当前范围内缺少可定位事件')}</div>`
+    <span class="region-count"><b>${z.n}</b><small>${pct(z.n/d.located)}</small></span>`,'region')).join('')||empty(d.sampled===false?'该时刻未采样，请选择其他时刻':'当前范围内缺少可定位事件')}</div>`
   const titleText=op?'大狙开局持有者':'高频技能'
-  const list=op?s.report.players.filter(p=>p.start_operator&&(!s.caster||p.id===s.caster)).map(p=>evidence(p.name+' · 开局持有大狙',p.op_rids,`${avatar(p.agents[0][0])}<span class="grow">${safe(p.name)}</span>${p.start_operator} / ${p.n} 回合${icon('next',14)}`,'abilityrow')).join(''):
+  const list=op?s.report.players.filter(p=>p.start_operator&&(!s.caster||p.id===s.caster)).map(p=>evidence(p.name+' · 开局持有大狙',p.op_rids,`${heroes(p.op_agents.map(([agent])=>agent).join('+'))}<span class="grow">${safe(p.name)}</span>${p.start_operator} / ${p.n} 回合${icon('next',14)}`,'abilityrow')).join(''):
     d.abilities.map(a=>evidence(zh(a.agent)+' / '+zh(a.ability),a.rids,`${avatar(a.agent)}<span class="grow">${safe(zh(a.ability))}<small>${abilityTypes[a.ability]||'其他'}</small></span><b>${a.n} 次</b><small>${a.located} 可定位</small>${icon('next',14)}`,'abilityrow')).join('')
   const repeats=d.setups.map(m=>evidence('重复释放 · '+zh(m.ability)+' / '+zone(m.zone),m.rids,
     `${avatar(m.agent,34)}<div class="insight-text"><b>${safe(zh(m.ability))} · ${zone(m.zone)}</b><span>${side(m.side)} · 涉及 ${m.series} 场系列赛</span></div><div class="insight-stat"><strong>${pct(m.value)}</strong><small>${m.hits} / ${m.n} 回合</small></div>${icon('next',14)}`,
@@ -84,8 +85,10 @@ export function spatialDetails(s){
 }
 export function mapFoot(s){
   let d=s.report.spatial,op=s.layer==='op'
+  if(d.sampled===false)return '<span>该时刻未采样，请选择其他时刻</span>'
   const text=op?'个持有者快照':'次释放'
-  return `<span class="row"><i class="beacon"></i><b>${num(d.events.length)}</b> ${text} <i class="sep"></i> 可定位 ${num(d.located)} </span>${evidence('地图事件 · 涉及回合',d.rids,`涉及 ${d.rids.length} / ${d.eligible} 回合${icon('next',14)}`,'more')}`
+  const cohort=!op&&s.window==='early_full'?'<small>仅统计时长达到 10 秒的回合</small>':''
+  return `<span class="row"><i class="beacon"></i><b>${num(d.events.length)}</b> ${text} <i class="sep"></i> 可定位 ${num(d.located)} </span>${cohort}${evidence('地图事件 · 涉及回合',d.rids,`涉及 ${d.rids.length} / ${d.eligible} 回合${icon('next',14)}`,'more')}`
 }
 export function overview(s,d){
   return kpis(d.kpis.slice(0,4))+`<div class="split overview">
@@ -145,7 +148,7 @@ export function roster(s,d){
 export function playerInfo(p){
   return `<div class="playerinfo">${avatar(p.agents[0][0],74)}<div><h2>${safe(p.name)}</h2><p>${p.n} 回合 · K/D ${fixed(p.kd,2)} · 交战均伤 ${fixed(p.damage)}</p></div></div>
     <div class="row">${evidence('选手出场',p.rids,'出场 '+p.n,'btn') }${evidence('拿下首杀',p.fk_rids,'首杀 '+p.first_kill,'btn')}${evidence('大狙持有',p.op_rids,'持有大狙 '+p.start_operator,'btn')}</div>
-    ${[['常用英雄',p.agents],['开局持有武器',p.weapons]].map(([name,items],i)=>`<h3>${name}</h3>${items.map(([k,n])=>`<div class="abilityrow">${!i?avatar(k):icon('gun')}<span class="grow">${safe(zh(k))}</span><div class="track">${bar(n/p.n)}</div>${n} 回合</div>`).join('')}`).join('')}`
+    ${[['常用英雄',p.agents],['开局持有武器',p.weapons]].map(([name,items],i)=>`<h3>${name}</h3>${i?'<p class="note">主副武器分别计数，同一回合可以同时持有两种武器。</p>':''}${items.map(([k,n])=>`<div class="abilityrow">${!i?avatar(k):icon('gun')}<span class="grow">${safe(zh(k))}</span><div class="track">${bar(n/p.n)}</div>${n} 回合</div>`).join('')}`).join('')}`
 }
 export function cards(list){
   if(!list.length)return empty('没有符合条件的可比样本')

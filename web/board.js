@@ -3,7 +3,7 @@ import {english,zh,mapNames} from './lexicon.js'
 import {glyph} from './board-icons.js'
 import {abilities} from './abilities.js'
 import {callouts} from './callouts.js'
-import {newPlan,loadPlan,savePlan,listPlans,removePlan,importPlan} from './board-store.js'
+import {newPlan,read,savePlan,listPlans,removePlan,importPlan,encodePlan,PlanConflict,prefix} from './board-store.js'
 import {renderer,hit,move,isShape} from './board-draw.js'
 
 const tr=(cn,en)=>english?en:cn
@@ -37,42 +37,83 @@ const btn=k=>document.querySelector(`[data-do="${k}"]`)
 let plan,page=0,selection=-1,tool='select',agent='omen',slot='E',utility='smoke'
 let color=colors[0],team=0,width=5,drag,laser,space=false,show=false,unwritten=false
 let toastTimer,frame,pending,priorTool,ghost,backedUp=false
+let revision=null,stale=false
 const undo=[],redo=[]
 const view={zoom:1,x:0,y:0,names:false,barriers:false,flip:false,scale:1}
 const art=renderer(draw,()=>message(tr('地图或素材加载失败，请刷新重试','Could not load artwork. Reload to retry.')))
 function message(t){
   clearTimeout(toastTimer)
+  if(dialog.open){
+    const alert=dialog.querySelector('[role=alert]')
+    alert.textContent=t;alert.hidden=false;alert.scrollIntoView({block:'nearest'})
+    return
+  }
   $('toast').textContent=t;$('toast').hidden=false
   toastTimer=setTimeout(()=>$('toast').hidden=true,3100)
 }
-function save(){
-  backedUp=false
-  try{savePlan(plan);unwritten=false}
-  catch{unwritten=true}
-  $('saved').classList.toggle('failed',unwritten)
-  $('saved').textContent=unwritten?tr('未保存，请导出','Unsaved · export'):tr('已存本机','Saved locally')
+function address(){
   const url=new URL(location.href)
   url.searchParams.set('map',plan.map)
   url.searchParams.set('id',plan.id)
   url.searchParams.set('step',page+1)
-  if(location.href!==url.href)history.replaceState(null,'',url)
+  if(location.href!==url.href)history.replaceState(history.state,'',url)
+}
+function status(){
+  $('saved').classList.toggle('failed',unwritten||stale)
+  $('saved').textContent=unwritten?tr('未保存，请导出','Unsaved · export'):
+    stale?tr('旧版本','Older version'):tr('已存本机','Saved locally')
+}
+window.addEventListener('storage',e=>{
+  if(!revision||e.key!==null&&e.key!==prefix+plan.id)return
+  stale=localStorage.getItem(prefix+plan.id)!==revision
+  status()
+  if(stale)message(tr('其他标签已修改或删除此战术。继续编辑会保存为副本。','Changed or deleted elsewhere. Edits will be saved as a copy.'))
+})
+function save(){
+  try{
+    try{revision=savePlan(plan,revision)}
+    catch(e){
+      if(!(e instanceof PlanConflict))throw e
+      const fork=importPlan(encodePlan(plan))
+      revision=savePlan(fork)
+      plan.id=fork.id
+      for(const state of [...undo,...redo])state.plan.id=plan.id
+      message(tr('原战术已修改或删除。已将当前编辑另存为副本。','Original changed or deleted. Your edits were saved as a separate copy.'))
+    }
+    unwritten=stale=false
+  }catch(e){
+    if(e instanceof TypeError||e instanceof RangeError){
+      message(tr('操作未生效。战术最多 10 万个点、4 MiB，请减少笔迹或阶段。','Edit rejected. Maximum 100,000 points and 4 MiB. Reduce strokes or steps.'))
+      return false
+    }
+    if(!unwritten)message(tr('本机存储不可用或空间不足，请导出 JSON 备份。','Storage is unavailable or full. Export a JSON backup.'))
+    unwritten=true
+  }
+  backedUp=false
+  status();address()
+  return true
 }
 function plans(){
   try{return listPlans()}
   catch{return []}
 }
-function read(id){
-  try{return loadPlan(id)}
+function stored(id){
+  try{return read(id)}
   catch{return null}
 }
-function openPlan(next,index=0){
-  plan=next;plan.map=plan.map.toLowerCase()
+function openPlan(entry,index=0){
+  plan=entry.plan;plan.map=plan.map.toLowerCase()
+  revision=entry.revision??null
+  unwritten=stale=backedUp=false
   page=clamp(index,0,plan.steps.length-1)
   undo.length=redo.length=0
   $('name').value=plan.title
   resetView();view.flip=false
   hideKit();renderKit();renderViews();choose('select')
-  sequence();save();draw()
+  sequence()
+  if(revision){status();address()}
+  else save()
+  draw()
 }
 function snapshot(){
   return {plan:copy(plan),page}
@@ -85,12 +126,21 @@ function remember(state){
 function sync(){
   btn('undo').disabled=!undo.length
   btn('redo').disabled=!redo.length
-  inspect();save();draw()
+  inspect();draw()
+}
+function commit(before){
+  if(save()){
+    before.plan.id=plan.id
+    remember(before)
+  }else{
+    plan=before.plan;page=before.page;selection=-1
+  }
+  sync()
 }
 function edit(action){
-  remember(snapshot())
+  const before=snapshot()
   action()
-  sync()
+  commit(before)
 }
 function travel(from,to){
   if(!from.length)return
@@ -98,7 +148,7 @@ function travel(from,to){
   const state=from.pop()
   plan=state.plan;page=state.page;selection=-1
   $('name').value=plan.title
-  sequence();sync()
+  sequence();save();sync()
 }
 function header(){
   document.documentElement.lang=english?'en':'zh-CN'
@@ -114,10 +164,18 @@ function header(){
     ${button('help','help',tr('使用帮助','Help'))}
     ${button('language','',tr('EN','中文'),true)}
     ${button('show','play',tr('演示','Present'),true,'solid')}`
+  let renaming=false
+  $('name').onblur=()=>{renaming=false}
   $('name').oninput=()=>{
+    const before=renaming?null:snapshot()
+    const previous=plan.title
     plan.title=$('name').value
-    for(const entry of [...undo,...redo])entry.plan.title=plan.title
-    save()
+    if(!save())$('name').value=plan.title=previous
+    else if(before){
+      before.plan.id=plan.id
+      renaming=true
+      remember(before);sync()
+    }
   }
 }
 function colorsUI(){
@@ -183,8 +241,8 @@ function inspect(){
   const shape=isShape(o)
   const range=(name,label,min,max,step,value)=>`<label>${label}<input data-prop="${name}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"></label>`
   box.innerHTML=`<div class="inks">${colorsUI()}</div>
-    ${shape?range('width',tr('线宽','Stroke'),1,15,1,o.width):range('size',tr('大小','Size'),.4,3,.1,o.size||1)}
-    ${o.kind==='agent'||o.utility==='wall'?range('angle',tr('朝向','Angle'),-180,180,5,o.angle||0):''}
+    ${shape?range('width',tr('线宽','Stroke'),1,20,1,o.width):range('size',tr('大小','Size'),.4,3,.1,o.size||1)}
+    ${o.kind==='agent'||o.utility==='wall'?range('angle',tr('朝向','Angle'),-360,360,5,o.angle||0):''}
     ${o.kind==='text'||o.kind==='number'?button('editText','text',tr('编辑文字','Edit text')):''}
     ${button('duplicate','copy',tr('复制','Duplicate'))}
     ${button('delete','trash',tr('删除','Delete'),false,'danger')}
@@ -209,13 +267,14 @@ function sequence(){
 }
 function gotoStep(n){
   page=clamp(n,0,plan.steps.length-1)
-  selection=-1;laser=null;sequence();inspect();draw();save()
+  selection=-1;laser=null;sequence();inspect();draw();address()
 }
 function draw(){
   if(!frame)frame=requestAnimationFrame(render)
 }
 function render(){
   frame=null
+  if(!plan)return
   const dpr=Math.min(2.5,devicePixelRatio||1),w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h)return
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
@@ -231,6 +290,11 @@ function render(){
   view.left=(w-side)/2+view.x;view.top=(h-side)/2+view.y+(show?0:w<=520?-42:compact?-14:5)
   ctx.scale(dpr,dpr);ctx.translate(view.left,view.top);ctx.scale(view.scale,view.scale)
   art.paint(ctx,plan.map,items(),view,selection,laser)
+  if(selected()&&!show){
+    const y=view.top+(view.flip?1000-selected().y:selected().y)*view.scale
+    const bottom=w<=520?140:w<=780?104:68
+    $('inspector').classList.toggle('above',y>(h-bottom+57)/2)
+  }
 }
 function point(clientX,clientY,limit=true){
   const bounds=canvas.getBoundingClientRect()
@@ -248,6 +312,12 @@ function zoom(factor,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
   btn('center').querySelector('span').textContent=Math.round(z*100)+'%'
   draw()
 }
+function nextNumber(){
+  const used=new Set(items().filter(v=>v.kind==='number').map(o=>Number(o.text||1)))
+  let number=1
+  while(used.has(number))number++
+  return String(number)
+}
 function placed(p){
   const o={...p,kind:tool,color,width}
   if(tool==='agent'||tool==='ability'){
@@ -262,7 +332,7 @@ function placed(p){
     }
   }
   if(tool==='utility')o.utility=utility
-  if(tool==='number')o.text=String(1+items().filter(v=>v.kind==='number').length)
+  if(tool==='number')o.text=nextNumber()
   return o
 }
 function room(){
@@ -283,7 +353,11 @@ function erase(i){
 }
 function duplicate(){
   if(!selected()||!room())return
-  edit(()=>{items().push(move(selected(),32,32));selection=items().length-1})
+  edit(()=>{
+    const duplicate=move(selected(),32,32)
+    if(duplicate.kind==='number')duplicate.text=nextNumber()
+    items().push(duplicate);selection=items().length-1
+  })
 }
 function gestureStart(e){
   if(drag||dialog.open||e.button>1)return
@@ -332,7 +406,7 @@ function endGesture(cancel=false){
     const o=items().at(-1)
     const trivial=action!=='select'&&o.points.every(([x,y])=>Math.hypot(x-p.x,y-p.y)<2)
     if(cancel||trivial)plan=before.plan
-    else if(action!=='select'||JSON.stringify(selected())!==JSON.stringify(before.plan.steps[page].items[selection]))remember(before)
+    else if(action!=='select'||JSON.stringify(selected())!==JSON.stringify(before.plan.steps[page].items[selection]))return commit(before)
     sync()
   }
   draw()
@@ -351,7 +425,7 @@ canvas.addEventListener('wheel',e=>{
 
 function hideKit(){kit.classList.remove('opened')}
 function sheet(title,body,onSubmit,ok=tr('确定','Done')){
-  dialog.innerHTML=`<form><div class="heading"><h2>${safe(title)}</h2>${close()}</div>${body}
+  dialog.innerHTML=`<form><div class="heading"><h2>${safe(title)}</h2>${close()}</div><p role="alert" hidden></p>${body}
     ${onSubmit?`<div class="formbar"><button type="button" data-do="close">${tr('取消','Cancel')}</button><button class="solid" type="submit">${ok}</button></div>`:''}</form>`
   dialog.querySelector('form').onsubmit=e=>{
     e.preventDefault()
@@ -384,25 +458,27 @@ function download(file,blob){
   a.href=URL.createObjectURL(blob);a.download=file;a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
-function library(){
+function library(missing=false){
   const entries=plans()
   const list=entries.map(m=>`<div class="saved-row">
     <button data-do="open" data-value="${m.id}"><img src="/art/banners/${m.map.toLowerCase()}.png" alt="">
     <span>${safe(m.title||tr('未命名','Untitled'))}<small>${mapName(m.map.toLowerCase())} · ${new Date(m.updated).toLocaleString()}</small></span></button>
-    ${m.id===plan.id?glyph('check'):button('remove','trash',tr('删除战术','Delete plan'),false,'danger',m.id)}</div>`).join('')
+    ${m.id===plan?.id?glyph('check'):button('remove','trash',tr('删除战术','Delete plan'),false,'danger',m.id)}</div>`).join('')
   sheet(tr('本机战术库','Local playbook'),`<div class="file-actions">${button('new','plus',tr('新建战术','New strategy'),true)}${button('import','upload',tr('导入 JSON','Import JSON'),true)}</div>${list}`)
+  if(missing)message(tr('本浏览器找不到该战术。请导入 JSON、打开其他战术或新建。','Strategy not found in this browser. Import JSON, open another strategy or create one.'))
 }
 function chooseMap(create){
   sheet(create?tr('新建战术','New strategy'):tr('切换地图','Switch map'),`<p>${create?
     tr('选择地图，开始空白战术。','Pick a map for a new, empty strategy.'):
     tr('每张地图独立保存，切换时打开该地图的最近战术。','Opens the latest local strategy on the selected map.')}</p>
-    <div class="map-grid">${maps.map(m=>`<button data-do="${create?'create':'switch'}" data-value="${m}" class="${plan.map===m?'active-map':''}" style="background-image:linear-gradient(0deg,#07121def,transparent),url('/art/banners/${m}.png')">${mapName(m)}</button>`).join('')}</div>`)
+    <div class="map-grid">${maps.map(m=>`<button data-do="${create?'create':'switch'}" data-value="${m}" class="${plan?.map===m?'active-map':''}" style="background-image:linear-gradient(0deg,#07121def,transparent),url('/art/banners/${m}.png')">${mapName(m)}</button>`).join('')}</div>`)
 }
 function help(){
   sheet(tr('教练战术板','Coach board'),`<div class="instructions">
     <h3>01  ${tr('布置站位与技能','Positioning and abilities')}</h3>
     <p>${tr('选攻防方，再点击或拖入英雄。选择英雄后可以单独放置其技能。选中地图上的标记调整方向、大小或颜色。虚线圈和墙体长度仅供讲解，未按游戏内技能范围校准。','Choose a side. Click or drag an agent or one of their abilities onto the map. Select a marker to change its facing, size or color. Ability zones and walls are schematic.')}</p>
     <h3>02  ${tr('地图与工具','Map and tools')}</h3>
+    <p>${tr('≈ 表示从复盘导入的推算位置。','≈ marks an estimated position imported from replay.')}</p>
     <p>${tr('金色为安包区，斜纹为墙体内部或掩体，亮边小块为箱体等物件。开局屏障图层同时标出终极球。地形是静态示意，不跟随比赛补丁、门或屏障状态变化。','Gold marks plant zones. Hatching marks structures and cover. Light outlines show props such as crates. Barriers also shows ultimate orbs. Static layout, independent of patch and door state.')}</p>
     <p>${tr('V 选择，P 画笔，A 箭头，T 文字，Q 激光笔。滚轮缩放，按住空格拖动平移，右键取消工具。按 Delete 删除，Ctrl+Z 撤销，Ctrl+Shift+Z 重做。','V select, P pen, A arrow, T text, Q laser. Wheel zooms, Space + drag pans. Right-click to reset tool. Delete removes. Ctrl+Z undoes, Ctrl+Shift+Z redoes.')}</p>
     <h3>03  ${tr('分阶段演示','Present steps')}</h3>
@@ -422,24 +498,33 @@ function allowLeave(){
   message(tr('当前战术未保存，请先导出 JSON 备份','Export the unsaved strategy to JSON first'))
   return false
 }
-function changePlan(next){
-  if(next&&allowLeave()){dialog.close();openPlan(next)}
+function changePlan(entry){
+  if(!entry)return library(true)
+  if(allowLeave()){dialog.close();openPlan(entry)}
 }
 async function action(k,v){
   if(drag)return
   switch(k){
     case 'back':{
+      if(!allowLeave())break
       const back=query.get('back')||''
       const params=new URLSearchParams(back.startsWith('/?')?back.slice(2):'')
       if(english)params.set('lang','en')
       else params.delete('lang')
-      location.href='/'+(params.size?'?'+params:'');break
+      const target='/'+(params.size?'?'+params:'')
+      if(history.state?.archiveReturn&&params.get('page')==='replay'){
+        history.pushState(history.state.archiveReturn,'',target)
+        location.reload()
+      }else location.href=target
+      break
     }
     case 'language':{
+      if(!allowLeave())break
       const next=new URL(location.href)
       if(english)next.searchParams.delete('lang')
       else next.searchParams.set('lang','en')
-      location.href=next.href;break
+      history.replaceState(history.state,'',next.href)
+      location.reload();break
     }
     case 'close':dialog.close();break
     case 'help':help();break
@@ -447,16 +532,21 @@ async function action(k,v){
     case 'library':library();break
     case 'map':chooseMap(false);break
     case 'new':chooseMap(true);break
-    case 'create':changePlan(blank(v));break
-    case 'open':changePlan(read(v));break
+    case 'create':changePlan({plan:blank(v)});break
+    case 'open':changePlan(stored(v));break
     case 'switch':{
       if(v===plan.map){dialog.close();hideKit();break}
       const saved=plans().find(m=>m.map.toLowerCase()===v)
-      changePlan((saved&&read(saved.id))||blank(v));break
+      changePlan(saved?stored(saved.id):{plan:blank(v)});break
     }
-    case 'remove':confirmAction(tr('删除这份战术？','Delete this strategy?'),()=>{
-      try{removePlan(v);library()}catch{message(tr('无法删除','Delete failed'))}
-    });break
+    case 'remove':{
+      const target=stored(v)
+      if(!target)return library(true)
+      confirmAction(tr('删除这份战术？','Delete this strategy?'),()=>{
+        try{removePlan(v,target.revision);library()}
+        catch{library();message(tr('战术已变更或无法删除，请重新检查。','Strategy changed or unavailable. Check before deleting.'))}
+      });break
+    }
     case 'export':sheet(tr('导出战术','Export strategy'),`<div class="files">
       ${button('png','image',tr('当前阶段图片 · PNG','Step image · PNG'),true)}
       ${button('json','download',tr('完整可编辑战术 · JSON','Editable playbook · JSON'),true)}
@@ -468,7 +558,16 @@ async function action(k,v){
       catch{message(tr('图片导出失败，请重试','Could not export PNG'))}
       break
     }
-    case 'json':dialog.close();download(planName()+'.json',new Blob([JSON.stringify(plan)],{type:'application/json'}));backedUp=true;break
+    case 'json':{
+      try{
+        const raw=encodePlan(plan)
+        importPlan(raw)
+        download(planName()+'.json',new Blob([raw],{type:'application/json'}))
+        dialog.close()
+        if(unwritten)confirmAction(tr('已确认下载成功，可以离开？','Confirm the backup downloaded before leaving.'),()=>{backedUp=true})
+      }catch{message(tr('无法生成可还原的 JSON，请减少笔迹或阶段。','Could not create a restorable JSON. Reduce strokes or steps.'))}
+      break
+    }
     case 'import':$('upload').click();break
     case 'agent':case 'ability':case 'utility':choose(k,v);hideKit();break
     case 'team':team=+v;color=colors[team];stateUI();break
@@ -522,7 +621,7 @@ $('upload').onchange=async e=>{
   if(!file)return
   try{
     if(file.size>4*1024*1024)throw new Error('size')
-    changePlan(importPlan(await file.text()))
+    changePlan({plan:importPlan(await file.text())})
   }catch{message(tr('无法导入，请选择 4 MB 以内的 RoundScope 战术 JSON','Invalid strategy. Choose a RoundScope JSON under 4 MB.'))}
 }
 document.addEventListener('click',e=>{
@@ -565,7 +664,7 @@ $('inspector').oninput=e=>{
     selected()[key]=Number(e.target.value);draw()
   }
 }
-$('inspector').onchange=()=>{if(pending){remember(pending);pending=null;sync()}}
+$('inspector').onchange=()=>{if(pending){commit(pending);pending=null}}
 document.addEventListener('keydown',e=>{
   if(dialog.open||e.target.matches('input,textarea,select')||drag&&e.key!=='Escape')return
   const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey
@@ -593,6 +692,9 @@ window.addEventListener('beforeunload',e=>{
 header()
 const initialMap=maps.includes(query.get('map'))?query.get('map'):'lotus'
 const recent=plans().find(m=>m.map.toLowerCase()===initialMap)
-const initial=read(query.get('id')||recent?.id)
-openPlan(initial||blank(initialMap),Number.parseInt(query.get('step'),10)-1||0)
+const initial=query.has('id')?stored(query.get('id')):recent&&stored(recent.id)
+if(!initial&&query.has('id')){
+  library(true)
+  dialog.addEventListener('close',()=>{if(!plan&&!dialog.open)action('back')})
+}else openPlan(initial||{plan:blank(initialMap)},Number.parseInt(query.get('step'),10)-1||0)
 new ResizeObserver(draw).observe(field)

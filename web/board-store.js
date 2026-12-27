@@ -1,13 +1,14 @@
 import {abilities} from './abilities.js'
 import {callouts} from './callouts.js'
 
-const prefix = 'roundscope:board:1:'
+export const prefix = 'roundscope:board:1:'
 const maxBytes = 4 * 1024 * 1024
 const encoder = new TextEncoder()
+const revisions = new WeakMap()
 const paths = new Set(['pen','line','arrow','dash','circle','rect'])
 const kinds = new Set([...paths,'agent','ability','utility','pin','number','text'])
 const utilities = new Set(['spike','smoke','flash','fire','recon','wall','trap','target'])
-const fields = new Set(['kind','x','y','color','width','agent','slot','utility','angle','size','text','points'])
+const fields = new Set(['kind','x','y','color','width','agent','slot','utility','angle','size','text','points','estimated'])
 const planFields = new Set(['version','id','map','title','steps'])
 const stepFields = new Set(['title','note','items'])
 
@@ -51,6 +52,7 @@ function validateItem(item){
   check(bounded(width,1,20), 'width')
   if(kind === 'agent' || kind === 'ability' || 'agent' in item)
     check(typeof agent === 'string' && Object.hasOwn(abilities,agent), 'agent')
+  if('estimated' in item) check(kind === 'agent' && typeof item.estimated === 'boolean', 'estimated')
   if(kind === 'ability' || 'slot' in item) check(['C','Q','E','X'].includes(slot), 'slot')
   if(kind === 'utility' || 'utility' in item) check(utilities.has(utility), 'utility')
   if('angle' in item) check(bounded(angle,-360,360), 'angle')
@@ -98,16 +100,30 @@ export function importPlan(jsonText){
   checkSize(jsonText)
   const plan = validate(JSON.parse(jsonText))
   plan.id = uuid()
+  encodePlan(plan)
   return plan
 }
 
-export function savePlan(plan){
+export function encodePlan(plan){
   const raw = JSON.stringify(validate(plan))
   checkSize(raw)
-  localStorage.setItem(key(plan.id), Date.now() + '\n' + raw)
+  return raw
 }
 
-function read(id){
+export class PlanConflict extends Error {}
+
+// Use the complete stored value as the revision, including changes within the same millisecond.
+export function savePlan(plan, expected=revisions.get(plan)??null){
+  const raw = encodePlan(plan)
+  const name = key(plan.id)
+  if(localStorage.getItem(name) !== expected) throw new PlanConflict()
+  const value = Date.now() + '\n' + raw
+  localStorage.setItem(name, value)
+  revisions.set(plan,value)
+  return value
+}
+
+export function read(id){
   const value = localStorage.getItem(key(id))
   if(value === null) return null
   const split = value.indexOf('\n')
@@ -117,7 +133,8 @@ function read(id){
   checkSize(raw)
   const plan = validate(JSON.parse(raw))
   check(plan.id === id, 'stored id')
-  return {plan,updated}
+  revisions.set(plan,value)
+  return {plan,updated,revision:value}
 }
 
 export function loadPlan(id){
@@ -142,6 +159,8 @@ export function listPlans(){
   return result.sort((a,b)=>b.updated-a.updated)
 }
 
-export function removePlan(id){
-  localStorage.removeItem(key(id))
+export function removePlan(id, expected){
+  const name=key(id)
+  if(expected !== undefined && localStorage.getItem(name) !== expected) throw new PlanConflict()
+  localStorage.removeItem(name)
 }

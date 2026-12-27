@@ -1,4 +1,4 @@
-import {$,safe,zone,btn,icon} from './ui.js'
+import {$,safe,zone,btn,icon,eventTime} from './ui.js'
 import {zh,english} from './lexicon.js'
 import {callouts} from './callouts.js'
 import {glyph} from './board-icons.js'
@@ -67,7 +67,7 @@ export function plot(el,dots,mode,open){
     const points=near(e),p=points[0]
     tip.hidden=!p
     if(!p)return
-    tip.innerHTML=`<strong>${zone(p.zone)} · 附近 ${points.length} 个点</strong><br>${safe(p.name)}　${safe(zh(p.ability))}　${p.t<0?'准备期':(p.t/1000).toFixed(1)+'s'}<br><small>点击查看关联回合</small>`
+    tip.innerHTML=`<strong>${zone(p.zone)} · 附近 ${points.length} 个点</strong><br>${safe(p.name)}　${safe(zh(p.ability))}　${eventTime(p)}<br><small>点击查看关联回合</small>`
     tip.style.left=Math.min(innerWidth-260,e.clientX+14)+'px'
     tip.style.top=Math.min(innerHeight-112,e.clientY+14)+'px'
   }

@@ -1,4 +1,4 @@
-import {$,icon,safe,side,pct,num,buyNames,logo,btn,choose,empty,ms,zone} from './ui.js'
+import {$,icon,safe,side,pct,num,buyNames,logo,btn,choose,empty,ms,zone,eventTime} from './ui.js'
 import {zh,english} from './lexicon.js'
 import {overview,mapView,compare,tactics,roster,spatialDetails,mapFoot,registry,playerInfo,games,followUp} from './views.js'
 import {readMark,editor,saveMark} from './notes.js'
@@ -18,6 +18,16 @@ const currentTeam=()=>s.cat.teams.find(t=>t.id===s.team)
 const currentMap=()=>currentTeam().maps.find(m=>m.id===s.map)
 const allOptions=(label,pairs)=>[['',label],...new Map(pairs)]
 const resetMap=()=>Object.assign(s,mapDefaults)
+const archiveState=()=>s.page==='replay'?{mode:archiveMode,query:archiveQ}:null
+// Keep private searches out of shared links. Each history entry owns its filters.
+function rememberArchive(){
+  history.replaceState(archiveState(),'')
+}
+function restoreArchive(){
+  const saved=s.page==='replay'?history.state:null
+  archiveMode=['win','loss','saved'].includes(saved?.mode)?saved.mode:''
+  archiveQ=typeof saved?.query==='string'?saved.query:''
+}
 function notify(text){
   clearTimeout(timeout)
   $('alert').hidden=false;$('alert').textContent=text
@@ -43,6 +53,7 @@ function restore(){
   if(!['','defender','attacker'].includes(s.side))s.side=''
   if(s.page!=='map'){s.layer='utility';s.caster=''}
   if(!['heat','dot'].includes(s.view))s.view='heat'
+  restoreArchive()
 }
 function params(){
   return Object.fromEntries(Object.keys(defaults).filter(k=>s[k]&&k!=='page'&&k!=='view').map(k=>[k,s[k]]))
@@ -71,6 +82,7 @@ function header(){
     $('scope').innerHTML+=`<div class="active-filters">${Object.keys(labels).filter(k=>s[k]).map(k=>btn('clear',safe(labels[k])+icon('close',12),'tag',k)).join('')}</div>`
   }
   $('footer').innerHTML=`<span>ROUNDSCOPE <em>1.0</em>　 /　GRID 赛事数据 · ${s.cat.stats.series} 场系列赛</span>${btn('help','统计口径与来源 '+icon('info',14),'quiet')}`
+  document.querySelector('[data-act="export"]').disabled=!d?.n
 }
 function paint(){
   const el=$('main-map')
@@ -80,7 +92,8 @@ function paint(){
     evidenceDialog({label:'附近释放与位置 · '+zone(points[0].zone),rids,others:[],points})
   })
   $('mapfoot').innerHTML=mapFoot(s)
-  $('map-empty').innerHTML=s.report.spatial.located?'':empty('此范围暂无可定位事件')
+  const spatial=s.report.spatial
+  $('map-empty').innerHTML=spatial.located?'':empty(spatial.sampled===false?'该时刻未采样，请选择其他时刻':'此范围暂无可定位事件')
   if($('spatial-details'))$('spatial-details').innerHTML=spatialDetails(s)
 }
 function content(){
@@ -93,18 +106,30 @@ function content(){
 }
 async function load(push=true,mapOnly=false){
   const id=++request
-  if(push)history.pushState(null,'',stateUrl())
-  $('workspace').setAttribute('aria-busy','true')
+  if(push)history.pushState(archiveState(),'',stateUrl())
+  // A partial response may only enrich a completed report with exactly the same cohort.
+  const prior=s.report
+  const partial=mapOnly&&prior&&['team','map','side',...Object.keys(advanced)].every(k=>(prior.scope[k]??'')===s[k])
+  const workspace=$('workspace')
+  workspace.setAttribute('aria-busy','true')
+  workspace.inert=true
+  $('print').replaceChildren()
+  $('tooltip').hidden=true
+  s.report=null
+  header()
   try{
-    const data=await api('report',{...params(),mode:mapOnly?'spatial':'full'})
+    const data=await api('report',{...params(),mode:partial?'spatial':'full'})
     if(id!==request)return
-    if(mapOnly)s.report.spatial=data
-    else s.report=data
+    s.report=partial?{...prior,spatial:data}:data
     content()
   }catch(e){
     if(id!==request)return
-    $('workspace').innerHTML=`<div class="zero box"><p>${safe(e.message)}</p>${btn('home','回到默认视图','btn')}</div>`
-  }finally{if(id===request)$('workspace').removeAttribute('aria-busy')}
+    s.report=null
+    header()
+    workspace.innerHTML=`<div class="zero box"><p>${safe(e.message)}</p>${btn('retry','重新载入','btn')}</div>`
+  }finally{
+    if(id===request){workspace.inert=false;workspace.removeAttribute('aria-busy')}
+  }
 }
 function modal(name,body,cls='',back=false){
   if(!back)stack=[]
@@ -143,7 +168,7 @@ function rowList(rows,points=[]){
     return btn('round',`<div class="outcome ${r.won?'yes':'no'}">${r.won?'胜':'负'}</div>
     <div class="grow"><b>${safe(r.team_name)} <em>vs</em> ${safe(r.opponent_name)}</b><small>${safe(r.live_start.slice(0,10))} · ${safe(zh(r.map_name))} · ${side(r.side)} · ${buyNames[r.buy]}</small></div>
     <div><b>R${r.round_no}</b><small>${r.score_before} : ${r.opp_score_before}</small></div>
-    <div class="duration">${point?(point.t/1000).toFixed(1)+'s':ms(r.duration_ms)}</div>${icon('replay',19)}`,'roundrow',r.rid)
+    <div class="duration">${point?eventTime(point):ms(r.duration_ms)}</div>${icon('replay',19)}`,'roundrow',r.rid)
   }).join('')||empty('暂无回合')
 }
 function evidenceDialog(ev,which=0){
@@ -190,13 +215,13 @@ function dataPanel(){
 function help(){
   modal('分析口径与使用说明',`<h3>01　选择研究对象</h3><p>当前战队即分析主体。切换战队和地图后可选攻防、对手、版本、装备档、阵容和系列赛。点击指标查看证据回合。图中的趋势线对应近期最多 12 个有相关样本的地图局。</p>
     <h3>02　解读地图</h3><p>热图是施法者释放位置密度，无法直接确定技能落点。区域取 18 米内最近地图标注，跨墙和高低差可能造成偏差。开局从屏障落下计时。时间窗左闭右开，分母为进入该时段的匹配出场回合，缺少坐标的事件也参与次数统计。</p>
-    <h3>03　回合证据</h3><p>首杀率以发生敌我击杀的回合为分母。开局持有武器不等于购买。有效位置来自片首可用的最近坐标，重复坐标不会重置时间。超期或死亡后隐藏，回放中途不会推算运动轨迹。</p>
+    <h3>03　回合证据</h3><p>首杀率以发生敌我击杀的回合为分母。开局持有武器不等于购买。有效位置来自片首可用的最近坐标，重复坐标不会重置时间。复盘中 ≈ 表示参考前后观测推算的站位，可关闭。估算不参与统计。死亡或缺乏可靠依据时隐藏。</p>
     <h3>04　使用范围</h3><p>RoundScope 1.0 · 仅用于 Sky's The Limit 赛事项目与授权评审。比赛数据 © GRID eSports GmbH、Riot Games, Inc.。补充及索引 © Cloud9 Esports, Inc.。地图与英雄素材来自 Valorant-API，队标用于标识参赛队伍。</p>
     <p>RoundScope was created under Riot Games’ “Legal Jibber Jabber” policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>`)
 }
-function briefing(){
+function briefMarkup(){
   const d=s.report
-  if(!d.n)return notify('当前没有可导出的样本')
+  if(!d?.n)return ''
   const line=(k,v)=>`<div class="line"><span>${k}</span><b>${v}</b></div>`
   const a=d.openings[0],b=d.intelligence.pairs[0],x=d.intelligence.tendencies[0]
   const saved=d.rounds.filter(r=>readMark(r.rid)!=null)
@@ -216,9 +241,16 @@ function briefing(){
    ${x?.counter_rids.length?`<p>未使用样本　${ref(x.counter_rids)}</p>`:''}
    ${saved.length?`<h3>已收藏回合 · 仅含当前筛选范围</h3>${saved.map(r=>`<p class="memo">${safe(r.series_id+' · '+r.opponent_name+' · R'+r.round_no+'　'+readMark(r.rid))}</p>`).join('')}`:''}
    <small>历史样本只代表所选范围。数据源 GRID / Cloud9 · 仅限授权使用。</small></div>`
+  return html
+}
+function briefing(){
+  const html=briefMarkup()
+  if(!html)return notify('当前没有可导出的样本')
   $('print').innerHTML=html
   modal('赛前简报',`<div class="row">${btn('print',icon('print',16)+'打印 / PDF','btn solid')}${btn('save',icon('export',16)+'下载文本','btn')}${btn('share',icon('link',16)+'复制视图链接','btn')}</div>`+html)
 }
+window.addEventListener('beforeprint',()=>{$('print').innerHTML=briefMarkup()})
+window.addEventListener('afterprint',()=>$('print').replaceChildren())
 function changePage(k){
   s.page=k
   if(k==='replay'){archiveMode='';archiveQ=''}
@@ -231,11 +263,13 @@ document.addEventListener('click',async ev=>{
   const {act,v}=b.dataset
   switch(act){
     case 'home':location.href=english?'/?lang=en':'/';break
+    case 'retry':load(false);break
     case 'language':{
       const next=new URL(location.href)
       if(english)next.searchParams.delete('lang')
       else next.searchParams.set('lang','en')
-      location.href=next.href;break}
+      history.replaceState(archiveState(),'',next.href)
+      location.reload();break}
     case 'tab':changePage(v);break
     case 'fromReplay':
     case 'board':{
@@ -250,7 +284,11 @@ document.addEventListener('click',async ev=>{
         }
       }
       if(english)q.set('lang','en')
-      location.href='/board.html?'+q
+      const target='/board.html?'+q
+      if(s.page==='replay'){
+        history.pushState({archiveReturn:archiveState()},'',target)
+        location.reload()
+      }else location.href=target
       break}
     case 'side':s.side=v;resetMap();load();break
     case 'filters':filters();break
@@ -265,15 +303,18 @@ document.addEventListener('click',async ev=>{
     case 'subset':evidenceDialog(evIndex,+v);break
     case 'round':showRound(v);break
     case 'mark':case 'unmark':
-      if(saveMark(v,act==='unmark')&&s.page==='replay')content()
+      if(saveMark(v,act==='unmark')){
+        $('print').replaceChildren()
+        if(s.page==='replay')content()
+      }
       break
     case 'locate':{
       const x=s.report.intelligence.tendencies[Number(v)]
-      Object.assign(s,mapDefaults,{side:x.side,patch:x.patch,hero:x.agent,ability:x.ability,window:'early'})
+      Object.assign(s,mapDefaults,{side:x.side,patch:x.patch,hero:x.agent,ability:x.ability,window:'early_full'})
       changePage('map');break}
     case 'sort':s.asc=s.sort===v?!s.asc:false;s.sort=v;content();break
     case 'layer':resetMap();s.layer=v;load(true,true);break
-    case 'display':s.view=v;history.replaceState(null,'',stateUrl());content();break
+    case 'display':s.view=v;history.replaceState(archiveState(),'',stateUrl());content();break
     case 'play':case 'seek':case 'step':playAction(act,v);break
     case 'hint':modal('指标说明',`<p>${safe(v)}</p>`,'narrow');break
     case 'data':dataPanel();break
@@ -288,8 +329,8 @@ document.addEventListener('click',async ev=>{
 })
 document.addEventListener('change',ev=>{
   const k=ev.target.dataset.choice, v=ev.target.value
-  if(!k||dialog.open)return
-  if(k==='result'){archiveMode=v;content();return}
+  if(!k||dialog.open||ev.target.closest('[inert]'))return
+  if(k==='result'){archiveMode=v;rememberArchive();content();return}
   if(k==='team'||k==='map'){
     s[k]=v
     if(!currentMap())s.map=currentTeam().maps[0].id
@@ -306,12 +347,16 @@ document.addEventListener('change',ev=>{
 document.addEventListener('input',e=>{
   if(e.target.id==='search'){
     archiveQ=e.target.value
+    rememberArchive()
     const tmp=document.createElement('div')
     tmp.innerHTML=archive(s,s.report)
     $('workspace').querySelector('.box').replaceWith(tmp.querySelector('.box'))
   }
 })
-window.addEventListener('popstate',()=>{dialog.close();restore();load(false)})
+window.addEventListener('popstate',()=>{
+  if((new URLSearchParams(location.search).get('lang')==='en')!==english){location.reload();return}
+  dialog.close();restore();load(false)
+})
 async function start(){
   try{
     s.cat=await api('catalog')

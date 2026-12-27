@@ -29,7 +29,8 @@ export function reviewMarkup(data,cat){
       <input type="range" id="seek" min="0" max="${r.duration_ms}" step="1" value="0" aria-label="回合时刻">
       ${btn('step',icon('arrow',14),'quiet',1,'下一时间片')}
       <b id="clock"></b>${choose('speed','2',['1','2','4','8'].map(x=>[x,x+'×']),'播放倍速')}</div>
-      <div class="replay-note"><span class="mint">● ${safe(r.team_name)}</span><span class="red">● ${safe(r.opponent_name)}</span>仅显示未过期坐标，点击事件定位时刻
+      <div class="replay-note"><span class="mint">● ${safe(r.team_name)}</span><span class="red">● ${safe(r.opponent_name)}</span>
+        <label class="estimates"><input id="show-estimates" type="checkbox" checked> ≈ 显示估算站位</label>
         ${btn('fromReplay',glyph('board',15)+(english?'Open positions in board':'在战术板推演'),'to-board push')}</div>
       <div id="lineups"></div>
     </div>
@@ -37,7 +38,11 @@ export function reviewMarkup(data,cat){
       <div class="row">${choose('etype','focus',[['focus','关键事件'],['casts','技能使用'],['kills','击杀事件'],['damage','伤害事件'],['prep','准备阶段'],['post','判胜后'],['all','全部事件']],'事件类型')}
         ${choose('owner','',[['','双方选手'],...data.players.map(p=>[p.player_id,p.player_name])],'记录选手')}</div>
       <div id="eventlog"></div></div></div>
-      <details class="evidence-details"><summary>数据证据与回合标识</summary><p>地图局 ${safe(r.game_id)} · 数据流 ${r.session_no} · 开局 ${safe(r.live_start)}。位置来自最近有效的 GRID 时间片，蓝白色十字为事件释放者的插值位置。生命值 ? 表示未通过范围核验。准备期及判胜后仅展示事件。</p></details>`
+      <details class="evidence-details"><summary>数据证据与回合标识</summary><p>地图局 ${safe(r.game_id)} · 数据流 ${r.session_no} · 开局 ${safe(r.live_start)}。实线为有效切片位置，虚线和 ≈ 为根据前后位置估算的站位。估算仅用于回顾，不参与统计。蓝白色十字表示施法者的插值位置。生命值 ? 表示未通过范围核验。准备期及判胜后仅展示事件。</p></details>`
+}
+function position(state,estimates){
+  if(!state||state.alive===false)return null
+  return state.xy??(estimates?state.estimate_xy:null)
 }
 function timeline(){
   const {data,names}=active
@@ -70,13 +75,15 @@ function draw(at,selected=null,scroll=true){
   const r=data.round
   const t=Math.max(0,Math.min(at,r.duration_ms))
   active.t=t
+  active.selected=selected
   $('seek').value=t
   $('clock').textContent=ms(t)+' / '+ms(r.duration_ms)
   const relevant=selected!=null?data.events[selected]:null
   const outside=relevant&&(relevant.phase==='buy'||(relevant.phase==='post'&&relevant.kind!=='team-won-round'))
   const frame=data.frames.findLast(f=>f.t<=t)
   active.frame=outside?null:frame
-  document.querySelector('[data-act=fromReplay]').disabled=!active.frame?.players.some(p=>p.xy&&p.alive!==false)
+  const estimates=$('show-estimates').checked
+  document.querySelector('[data-act=fromReplay]').disabled=!active.frame?.players.some(p=>position(p,estimates))
   const index=selected??Number(logs.findLast(n=>data.events[n.dataset.v].elapsed_ms<=t&&data.events[n.dataset.v].phase!=='buy')?.dataset.v??-1)
   if(active.highlight!==index){
     const item=logs.find(n=>Number(n.dataset.v)===index)
@@ -85,11 +92,18 @@ function draw(at,selected=null,scroll=true){
     active.highlight=index
   }
   const points=[],lines=[[],[]],alive=[0,0]
+  let estimatedCount=0
   data.players.forEach((p,i)=>{
     const state=frame?.players.find(f=>f.player_id===p.player_id)
     const group=p.team_id===r.team_id?0:1
     if(state?.alive&&!outside)alive[group]++
-    if(!outside&&state?.xy)points.push(`<span class="piece ${group?'enemy':''}" title="${safe(p.player_name)} · 坐标距变化 ${state.position_age_ms} ms" style="left:${state.xy[0]*100}%;top:${state.xy[1]*100}%">${avatar(p.agent,26)}<span>${safe(p.player_name)}</span></span>`)
+    const xy=!outside&&position(state,estimates)
+    if(xy){
+      const estimated=!state.xy
+      if(estimated)estimatedCount++
+      const source=estimated?`估算站位 · ${state.estimate_from_ms}–${state.estimate_to_ms} ms`:`坐标距变化 ${state.position_age_ms} ms`
+      points.push(`<span class="piece${group?' enemy':''}${estimated?' estimated':''}" title="${safe(p.player_name)} · ${source}" style="left:${xy[0]*100}%;top:${xy[1]*100}%">${avatar(p.agent,26)}<span>${estimated?'≈ ':''}${safe(p.player_name)}</span></span>`)
+    }
     lines[group].push(`<div class="fighter ${!outside&&state?.alive===false?'out':''}">${avatar(p.agent,23)}<b>${safe(p.player_name)}</b>
       <span>${safe(zh(p.primary_weapon||p.sidearm))}</span><strong>${outside?'—':state?.alive===false?'阵亡':state?.health??'?'}</strong></div>`)
   })
@@ -98,23 +112,32 @@ function draw(at,selected=null,scroll=true){
   $('replay-map').querySelector('.pieces').innerHTML=points.join('')
   $('lineups').innerHTML=lines.map((a,i)=>`<div><div class="line"><b class="${i?'red':'mint'}">${safe(i?r.opponent_name:r.team_name)}</b><small>开局装备 ${num(i?r.opp_loadout:r.loadout)}</small></div>${a.join('')}</div>`).join('')
   const planted=r.plant_ms!=null&&r.plant_ms<=t
-  $('frame-status').innerHTML=outside?'非交战阶段 · 无常规时间片':`<span class="mint">${alive[0]}</span> VS <span class="red">${alive[1]}</span> · ${t===r.duration_ms?'回合结束':planted?'已安包':'交战中'} · ${frame?(frame.t/1000).toFixed(1)+'s 切片':'无切片'}`
+  const count=estimatedCount?` · ${estimatedCount} 个估算站位`:''
+  $('frame-status').innerHTML=outside?'非交战阶段 · 无常规时间片':`<span class="mint">${alive[0]}</span> VS <span class="red">${alive[1]}</span> · ${t===r.duration_ms?'回合结束':planted?'已安包':'交战中'} · ${frame?(frame.t/1000).toFixed(1)+'s 切片':'无切片'}${count}`
 }
 export function activate(data,point){
   stop()
   active={data,t:0,names:Object.fromEntries(data.players.map(p=>[p.player_id,p]))}
   zoomable($('replay-map'))
   const event=point&&point.ability!=='operator'?data.events.findIndex(e=>e.kind==='player-used-ability'&&
-    e.elapsed_ms===point.t&&e.target_id===point.ability&&active.names[e.actor_id]?.player_name===point.name):-1
+    (!point.phase||point.phase===e.phase)&&e.elapsed_ms===point.t&&e.target_id===point.ability&&active.names[e.actor_id]?.player_name===point.name):-1
   if(event>=0&&data.events[event].phase==='buy')document.querySelector('[data-choice=etype]').value='prep'
   timeline(); draw(point?.t??0,event>=0?event:null)
+  $('show-estimates').onchange=()=>draw(active.t,active.selected,false)
   $('seek').oninput=e=>{pause();draw(+e.target.value)}
-  for(const k of ['etype','owner'])document.querySelector(`[data-choice="${k}"]`).onchange=()=>{pause();timeline();draw(active.t)}
+  for(const k of ['etype','owner'])document.querySelector(`[data-choice="${k}"]`).onchange=()=>{
+    pause()
+    const {selected,t}=active
+    timeline()
+    // Keep the exact event even if several share the same timestamp (including 0 ms).
+    draw(t,active.logs.some(n=>Number(n.dataset.v)===selected)?selected:null)
+  }
 }
 export async function snapshotPlan(){
   if(!active?.frame)return
   pause()
   const {data,frame}=active,r=data.round
+  const estimates=$('show-estimates').checked
   const {newPlan,savePlan}=await import('./board-store.js')
   const {abilities}=await import('./abilities.js')
   const plan=newPlan(r.map_name,`${zh(r.map_name)} · ${r.team_name} vs ${r.opponent_name} · R${r.round_no}`.slice(0,64))
@@ -122,14 +145,16 @@ export async function snapshotPlan(){
   for(const p of data.players){
     const pos=frame.players.find(s=>s.player_id===p.player_id)
     const agent=p.agent?.toLowerCase().replace(/[^a-z]/g,'')
-    if(!pos?.xy||pos.alive===false||!Object.hasOwn(abilities,agent))continue
-    const [x,y]=pos.xy.map(n=>n*1000)
-    step.items.push({kind:'agent',x,y,agent,width:5,color:p.side==='attacker'?'#55efc4':'#ff697d'})
+    const xy=position(pos,estimates)
+    if(!xy||!Object.hasOwn(abilities,agent))continue
+    const [x,y]=xy.map(n=>n*1000)
+    step.items.push({kind:'agent',x,y,agent,width:5,color:p.side==='attacker'?'#55efc4':'#ff697d',...(!pos.xy?{estimated:true}:{})})
   }
   if(!step.items.length)return
   step.title=(english?'Snapshot · ':'复盘切片 · ')+(frame.t/1000).toFixed(1)+'s'
+  const count=step.items.filter(item=>item.estimated).length
   step.note=`GRID · ${r.series_id} / ${r.session_no} / ${r.game_id} / R${r.round_no} · ${r.patch} · ${frame.t} ms · ${step.items.length}/${data.players.length} `+
-    (english?'valid positions. Mint attacks, red defends. Facing unknown.':'个有效站位。青色进攻，红色防守。未记录朝向。')
+    (english?`positions at import, ${count} estimated (≈). Mint attacks, red defends. Facing unknown.`:`个导入站位，含 ${count} 个估算站位（≈）。青色进攻，红色防守。未记录朝向。`)
   savePlan(plan)
   return plan.id
 }

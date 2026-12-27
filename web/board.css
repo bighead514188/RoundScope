@@ -65,6 +65,7 @@ input,textarea{min-width:0;border:1px solid var(--edge);border-radius:6px;paddin
 #magnify{bottom:17px;right:18px}
 #magnify [data-do=center]{font:700 15px var(--nums);min-width:45px}
 #inspector{left:50%;transform:translateX(-50%);bottom:68px;flex-wrap:wrap;width:max-content;justify-content:center;padding:6px 9px}
+#inspector.above{top:57px;bottom:auto}
 #inspector label{font-size:11px;display:flex;align-items:center;gap:4px;margin-left:8px}
 #inspector input{width:70px;margin:0;padding:0;accent-color:var(--mint)}
 #hint{position:absolute;bottom:24px;left:21px;color:#8a9cb1;letter-spacing:.35px;font-size:12px;pointer-events:none}
@@ -86,6 +87,7 @@ input,textarea{min-width:0;border:1px solid var(--edge);border-radius:6px;paddin
 #sheet .heading{margin-bottom:17px}
 #sheet h2{font-size:18px;white-space:normal;overflow-wrap:anywhere}
 #sheet p{font-size:13px}
+#sheet [role=alert]{background:#412832;color:#ffd5d2;border:1px solid #a85d63;padding:10px;border-radius:6px;margin-bottom:12px}
 #sheet textarea{margin-top:12px}
 #sheet button:not(.solid){padding:0 9px}
 .formbar{justify-content:flex-end;gap:15px;margin-top:24px}

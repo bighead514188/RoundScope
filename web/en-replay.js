@@ -39,7 +39,9 @@ export const terms = {
   '下一时间片': 'Next frame',
   '回合时刻': 'Round time',
   '播放倍速': 'Playback speed',
-  '仅显示未过期坐标，点击事件定位时刻': 'Stale positions are hidden. Click an event to jump to it.',
+  '显示估算站位': 'Show estimates',
+  '个估算站位': 'estimated',
+  '估算站位': 'Estimated position',
   '关键事件': 'Key events',
   '技能使用': 'Ability casts',
   '击杀事件': 'Kills',
@@ -54,8 +56,8 @@ export const terms = {
   '记录选手': 'Filter by player',
   '数据证据与回合标识': 'Data sources and round IDs',
   '数据流': 'Feed',
-  '。位置来自最近有效的 GRID 时间片，蓝白色十字为事件释放者的插值位置。生命值 ? 表示未通过范围核验。准备期及判胜后仅展示事件。':
-    '. Positions come from the latest valid GRID frame. The blue and white cross marks the caster’s interpolated position. A ? means HP could not be verified. Only events are shown during the buy phase and after the round.',
+  '。实线为有效切片位置，虚线和 ≈ 为根据前后位置估算的站位。估算仅用于回顾，不参与统计。蓝白色十字表示施法者的插值位置。生命值 ? 表示未通过范围核验。准备期及判胜后仅展示事件。':
+    '. Solid outlines show valid snapshot positions. Dashed outlines and ≈ mark estimates between observations. These estimates are for review only and excluded from statistics. The blue and white cross marks the caster’s interpolated position. A ? means HP could not be verified. Only events are shown during the buy phase and after the round.',
   '此范围无事件': 'No matching events',
   '阵亡': 'Dead',
   '开局装备': 'Starting loadout',

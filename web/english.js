@@ -30,8 +30,8 @@ const terms={
     'Pick a team and map, then narrow by side, opponent, patch, loadout, weapon, lineup or series. Select a metric to see its rounds. Sparklines cover up to 12 recent maps.',
   '热图是施法者释放位置密度，无法直接确定技能落点。区域取 18 米内最近地图标注，跨墙和高低差可能造成偏差。开局从屏障落下计时。时间窗左闭右开，分母为进入该时段的匹配出场回合，缺少坐标的事件也参与次数统计。':
     'Heat indicates where the caster stood. The landing spot is unknown. Zones use the nearest callout within 18 m and may cross walls or floors. Time starts at barrier drop. Each window includes its start and excludes its end. Counts include casts without reliable coordinates.',
-  '首杀率以发生敌我击杀的回合为分母。开局持有武器不等于购买。有效位置来自片首可用的最近坐标，重复坐标不会重置时间。超期或死亡后隐藏，回放中途不会推算运动轨迹。':
-    'First kill rate uses rounds with an enemy kill. Opening inventory cannot confirm a purchase. Snapshots use the most recently available changed coordinates. The replay hides stale and dead positions and does not infer continuous movement.',
+  '首杀率以发生敌我击杀的回合为分母。开局持有武器不等于购买。有效位置来自片首可用的最近坐标，重复坐标不会重置时间。复盘中 ≈ 表示参考前后观测推算的站位，可关闭。估算不参与统计。死亡或缺乏可靠依据时隐藏。':
+    'First kill rate uses rounds with an enemy kill. Opening inventory cannot confirm a purchase. Snapshots use the last changed coordinates available at frame start. In replays, ≈ marks optional estimates between observations. Estimates are excluded from statistics. Dead players and unreliable positions are hidden.',
   "仅用于 Sky's The Limit 赛事项目与授权评审。比赛数据 © GRID eSports GmbH、Riot Games, Inc.。补充及索引 © Cloud9 Esports, Inc.。地图与英雄素材来自 Valorant-API，队标用于标识参赛队伍。":
     "For the Sky’s The Limit project and authorized judging only. Match data © GRID eSports GmbH and Riot Games, Inc. Supplements and indexes © Cloud9 Esports, Inc. Maps and agent icons via Valorant-API. Team logos identify the teams.",
   '当前没有可导出的样本':'No rounds to export','观察与复核':'Scouting notes','备战建议':'Practice idea',

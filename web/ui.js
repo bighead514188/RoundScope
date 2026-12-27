@@ -7,7 +7,8 @@ export const fixed = (n,d=1)=> n==null?'—':n.toFixed(d)
 export const ms = n=> n==null?'—': (n<0?'−':'') + Math.floor(Math.abs(n)/60000)+':'+String(Math.floor(Math.abs(n)/1000)%60).padStart(2,'0')
 export const side = s=> s==='attacker'?'进攻':s==='defender'?'防守':'全阵营'
 export const buyNames = {pistol:'手枪局',eco:'节省',light:'轻装',mixed:'混装',full:'全装',unknown:'未知'}
-export const windows = {opening:'前 20 秒',early:'0 – 10 秒',late:'10 – 20 秒',middle:'20 – 40 秒',end:'40 秒后',round:'整回合',prep:'准备阶段'}
+export const windows = {opening:'前 20 秒',early:'0 – 10 秒',early_full:'前 10 秒 · 排除短回合',late:'10 – 20 秒',middle:'20 – 40 秒',end:'40 秒后',round:'整回合',prep:'准备阶段'}
+export const eventTime=point=>point.phase==='buy'?'准备期':(point.t/1000).toFixed(1)+'s'
 export function zone(s){
   if(english)return safe(s==='未分区'?'Unassigned':s)
   return safe((s||'').replace(/Attacker Side Spawn/g,'进攻方出生点').replace(/Defender Side Spawn/g,'防守方出生点')

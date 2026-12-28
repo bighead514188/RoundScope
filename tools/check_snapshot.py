@@ -32,6 +32,22 @@ def check(snapshot):
                 assert sum(len(p["rids"]) for p in report["players"]) == 5*report["n"]
                 assert sum(p["n"] for p in report["spatial"]["zones"]) == report["spatial"]["located"]
                 team_ids = {r["rid"] for r in report["rounds"]}
+                for player in report["players"]:
+                    profile = player["profile"]
+                    appearances = set(player["rids"])
+                    assert appearances <= team_ids and len(appearances) == player["n"]
+                    metrics = {m["key"]: m for m in profile["metrics"]}
+                    assert set(metrics) == {"kpr", "adr", "opening", "apr", "survival", "trade"}
+                    assert metrics["kpr"]["total"] == player["kills"]
+                    assert metrics["opening"]["hit_rids"] == player["fk_rids"]
+                    assert metrics["adr"]["n"] == player["damage_n"]
+                    for metric in metrics.values():
+                        eligible = set(metric["rids"])
+                        assert set(metric["hit_rids"]) <= eligible <= appearances
+                        assert len(eligible) == metric["n"] == len(metric["rids"])
+                        assert (metric["value"] is None) == (not eligible)
+                        assert metric["score"] is None or 0 <= metric["score"] <= 99
+                    assert (profile["overall"] is None) == any(m["score"] is None for m in metrics.values())
                 peers = {r["rid"] for r in report["peers"]}
                 assert not peers & team_ids
                 assert all(scout.rows[rid]["opponent_id"] != team["id"] for rid in peers)

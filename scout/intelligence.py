@@ -22,24 +22,35 @@ def _ordered(row, key, *required):
     return sorted(events, key=lambda e: e["elapsed_ms"])  # stable feed order on ties
 
 
-def _trades(rows):
+def trade_events(row):
+    """Pair each ordered kill with its trade delay, if any. Invalid feeds return None."""
+    events = _ordered(row, "duels", "killer_id", "victim_id", "ours")
+    if events is None:
+        return None
     # One return kill credits only the most recent outstanding victim.
+    last = {}
+    result = []
+    for e in events:
+        prior = last.pop(e["victim_id"], None)
+        delay = None
+        if prior and prior["ours"] != e["ours"] and prior["victim_id"] != e["killer_id"]:
+            elapsed = e["elapsed_ms"] - prior["elapsed_ms"]
+            if elapsed <= 5000:
+                delay = elapsed
+        result.append((e, delay))
+        last[e["killer_id"]] = e
+    return result
+
+
+def _trades(rows):
     chances = {True: [], False: []}
     delays = defaultdict(list)
     for row in rows:
-        events = _ordered(row, "duels", "killer_id", "victim_id", "ours")
-        if events is None:
-            continue
-        last = {}
-        for e in events:
+        for e, delay in trade_events(row) or ():
             ours = e["ours"]
             chances[not ours].append(row)
-            prior = last.pop(e["victim_id"], None)
-            if prior and prior["ours"] != ours and prior["victim_id"] != e["killer_id"]:
-                delay = e["elapsed_ms"] - prior["elapsed_ms"]
-                if delay <= 5000:
-                    delays[ours].append(delay)
-            last[e["killer_id"]] = e
+            if delay is not None:
+                delays[ours].append(delay)
     result = []
     for ours, label, unit in [(True, "我方 5 秒补枪", "我方被击杀"),
                               (False, "对手 5 秒补枪", "我方击杀")]:

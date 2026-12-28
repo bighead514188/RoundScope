@@ -1,7 +1,9 @@
 import {abilities} from './abilities.js'
-import {callouts} from './callouts.js'
+import {callouts,mapUnitsPerMeter} from './callouts.js'
 import {english,zh} from './lexicon.js'
 import {glyph} from './board-icons.js'
+import {abilityRange} from './ability-ranges.js'
+import {drawRange} from './ranges.js'
 
 export const asset=o=>o.kind==='agent'?`/art/agents/${o.agent}.png`:
   o.kind==='ability'?abilities[o.agent].find(a=>a.key===o.slot).icon:null
@@ -9,6 +11,9 @@ const mapURL=(map,start=false)=>`/art/tactical/${map}${start?'-start':''}.svg`
 const tau=Math.PI*2
 const pos=o=>[o.x,o.y]
 const size=o=>o.size||1
+// Reserve a visible gap around small circles. Toggling ranges never rewrites the plan.
+export const iconLimit=(map,r)=>map&&r?.shape==='circle'?
+  Math.max(.4,Math.min(3,Math.floor(r.radius*mapUnitsPerMeter[map]*.7/19*10)/10)):3
 const svgPaths=new Map()
 const textFont='bold 23px "Segoe UI","Microsoft YaHei",sans-serif'
 const pathKinds=new Set(['arrow','dash','line','circle','rect','pen'])
@@ -55,11 +60,12 @@ function disc(c,r){
   c.beginPath();c.arc(0,0,r,0,tau);c.closePath()
 }
 const labelWidth=(c,o)=>Math.min(670,c.measureText(o.text||'').width)+22
-function marker(c,o,selected,flip,get){
+function marker(c,o,selected,flip,get,limit=3){
   const img=asset(o),r=o.kind==='agent'?24:19
   c.save();c.translate(o.x,o.y)
   if(flip)c.rotate(Math.PI)
-  c.scale(size(o),size(o))
+  const scale=Math.min(size(o),limit)
+  c.scale(scale,scale)
   if((o.kind==='agent'&&o.angle!=null)||o.utility==='wall'){
     c.save()
     c.rotate((o.angle||0)*Math.PI/180+(flip?Math.PI:0))
@@ -99,8 +105,10 @@ function marker(c,o,selected,flip,get){
     }else if(o.kind==='number'){
       c.fillStyle=o.color;c.font='bold 22px Arial';c.fillText(o.text||'1',0,1,31)
     }else if(!img)badge(c,o.utility||'pin')
-    disc(c,r);c.stroke()
-    if(selected){
+    disc(c,r)
+    if(selected&&o.kind==='ability')c.strokeStyle='#fff'
+    c.stroke()
+    if(selected&&o.kind!=='ability'){
       disc(c,r+6);c.strokeStyle='#fff';c.lineWidth=2;c.setLineDash([5,4]);c.stroke()
     }
     if(o.estimated){
@@ -112,10 +120,12 @@ function marker(c,o,selected,flip,get){
   c.restore()
 }
 
-export function hit(c,items,x,y){
+export function hit(c,items,x,y,rangeMap){
   c.save();c.resetTransform();c.font=textFont
   for(let i=items.length-1;i>=0;i--){
-    const o=items[i],dx=(x-o.x)/size(o),dy=(y-o.y)/size(o)
+    const o=items[i]
+    const scale=rangeMap&&o.kind==='ability'?Math.min(size(o),Math.max(1,iconLimit(rangeMap,abilityRange(o.agent,o.slot)))):size(o)
+    const dx=(x-o.x)/scale,dy=(y-o.y)/scale
     let found
     if(isShape(o)){
       c.lineWidth=o.width+18
@@ -177,7 +187,7 @@ export function renderer(refresh,failed){
     }
     return images.get(url)
   }
-  function paint(c,map,items,view,selection=-1,laser=null){
+  function paint(c,map,items,view,selection=-1,laser=null,preview=null){
     c.save()
     c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
     if(view.flip){c.translate(1000,1000);c.rotate(Math.PI)}
@@ -187,10 +197,23 @@ export function renderer(refresh,failed){
       const overlay=get(mapURL(map,true))
       if(overlay.naturalWidth)c.drawImage(overlay,0,0,1000,1000)
     }
+    const limits=[]
+    if(view.ranges){
+      c.save()
+      c.beginPath();c.rect(0,0,1000,1000);c.clip()
+      items.forEach((o,i)=>{
+        if(o.kind!=='ability')return
+        const r=abilityRange(o.agent,o.slot)
+        drawRange(c,map,r,o,view.scale)
+        limits[i]=iconLimit(map,r)
+      })
+      if(preview)drawRange(c,map,abilityRange(preview.agent,preview.slot),preview,view.scale)
+      c.restore()
+    }
     labels(c,map,view.flip,view.names,view.scale)
     items.forEach((o,i)=>{
       if(isShape(o))ink(c,o,i===selection)
-      else marker(c,o,i===selection,view.flip,get)
+      else marker(c,o,i===selection,view.flip,get,limits[i])
     })
     if(laser){
       c.translate(laser.x,laser.y);disc(c,6/view.scale);c.shadowColor='#ff5369'
@@ -210,6 +233,11 @@ export function renderer(refresh,failed){
     const noteFont='30px "Segoe UI",sans-serif'
     c.font=noteFont
     const lines=['']
+    if(view.ranges&&page.items.some(o=>o.kind==='ability')){
+      lines[0]=english?'Dashed ability areas are approximate planning guides. Terrain and patch changes may alter coverage.':
+        '技能虚线仅供推演，实际覆盖受地形和版本影响。'
+      lines.push('')
+    }
     for(const ch of page.note.replace(/\s+/g,' ').trim()){
       if(c.measureText(lines.at(-1)+ch).width>1990)lines.push('')
       lines[lines.length-1]+=ch

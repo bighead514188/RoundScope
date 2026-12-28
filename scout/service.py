@@ -9,6 +9,7 @@ import duckdb
 
 from .analytics import economy, first_casts, players, splits, summary
 from .intelligence import analyze
+from .player_cards import build_reference, player_profiles
 from .profiles import operators, review_cards
 from .spacing import spacing
 from .setups import setups
@@ -129,6 +130,7 @@ class Scout:
             raise ValueError("数据库内没有通过校验的比赛")
         self.teams = team_catalog(self.universe)
         self.by_team = dict(group_rows(self.universe, "team_id"))
+        self._player_reference = build_reference(self.universe)
         self.settings = next(records(self.db, "SELECT * FROM settings"))
         self.settings["op_times"] = [t for t in SLICE_TIMES if t * 1000 % self.settings["step_ms"] == 0]
         self.info = dict(teams=self.teams, maps={m:markers(m) for m in {r["map_name"] for r in self.universe}},
@@ -182,11 +184,15 @@ class Scout:
             intel["spacing"] = spacing(con, rows)
         peer_ids = {rid for card in intel["benchmarks"] + intel["tendencies"] for rid in card["peer_rids"]}
         abilities = sorted({(e["agent"], e["ability"]) for r in rows for e in r["casts"] + r["pre"]})
+        roster = players(rows)
+        profiles = player_profiles(rows, self._player_reference)
+        for p in roster:
+            p["profile"] = profiles[p["id"]]
         return dict(scope=args, n=len(rows), games=len({r["game_id"] for r in rows}),
                     series=len({r["series_id"] for r in rows}),
                     rounds=[brief(r) for r in reversed(rows)],
                     peers=[brief(self.rows[rid]) for rid in sorted(peer_ids)],
-                    kpis=summary(rows), players=players(rows), intelligence=intel,
+                    kpis=summary(rows), players=roster, intelligence=intel,
                     economy=economy(rows), openings=first_casts(rows), skills=abilities, operators=operators(rows),
                     opponents=splits(rows, "opponent_name"), patches=splits(rows, "patch"))
 

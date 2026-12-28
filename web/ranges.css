@@ -1,0 +1,22 @@
+#range-info{
+  display:flex;align-items:center;gap:12px;min-height:82px;margin-top:9px;
+  color:#a9bed1;background:#101a25;border:1px solid #2c3d4f;border-radius:8px;
+  font-size:12px;padding:6px 12px;line-height:1.45
+}
+#range-info[hidden],#range-clear[hidden]{display:none}
+#range-info canvas{width:78px;height:68px;flex:none}
+#range-info b{color:var(--text);margin-right:8px}
+#range-info small{margin-left:6px;font-size:11px}
+#range-info strong,.range-actions,.range-label{color:#ffda89}
+.range-actions,.range-actions label{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap}
+.range-actions{margin-top:3px;font-size:11px}
+.range-actions input{margin:0;width:80px;accent-color:#ffda89}
+#range-clear{color:var(--mint);font-size:11px}
+#replay-map .plot.can-try canvas{cursor:crosshair}
+.replay-note .ability-toggle{color:#b6dffe}
+#eventlog .range-label{display:block;margin-left:0}
+.review:has(#range-info[hidden]) .range-label{display:none}
+@media(max-width:520px){
+  #range-info{gap:8px;padding:6px 8px;font-size:11px}
+  #range-info canvas{width:62px;height:auto}
+}

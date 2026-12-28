@@ -112,14 +112,15 @@ export function zoomable(el){
   surface.onpointerdown=e=>{
     el.dataset.dragged='no'
     if(z===1)return
-    drag=[e.clientX-x,e.clientY-y]
+    drag={startX:e.clientX,startY:e.clientY,x,y}
     e.target.setPointerCapture(e.pointerId)
   }
   surface.onpointermove=e=>{
     if(!drag)return
-    const a=e.clientX-drag[0],b=e.clientY-drag[1]
-    if(Math.hypot(a-x,b-y)>3)el.dataset.dragged='yes'
-    x=a;y=b;apply()
+    // Measure from pointerdown. A slow pan may move only one pixel per event.
+    const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY
+    if(Math.hypot(dx,dy)>3)el.dataset.dragged='yes'
+    x=drag.x+dx;y=drag.y+dy;apply()
   }
   surface.onpointerup=surface.onpointercancel=()=>{drag=null}
 }

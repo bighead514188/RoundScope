@@ -327,3 +327,4 @@ export const callouts = {
     {"x": 0.30801, "y": 0.13862, "site": false, "zh": "A 高塔", "en": "A Tower"},
   ],
 }
+export const mapUnitsPerMeter = {"lotus": 7.2, "ascent": 7.0, "split": 7.8, "fracture": 7.8, "bind": 5.9, "breeze": 7.0, "abyss": 8.1, "sunset": 7.8, "pearl": 7.8, "summit": 7.5, "icebox": 7.2, "corrode": 7.0, "haven": 7.5}

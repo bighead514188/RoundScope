@@ -145,9 +145,9 @@ export function roster(s,d){
     <section class="box">${title('开局武器与胜率','gun','','每种武器在一个回合内最多计一次，优先主武器，无主武器取副武器。同一回合可有多种武器。')}${splitList(d.economy.weapons,'weapon')}</section>
     <section class="box">${title('阵容胜率','users')}${splitList(d.economy.comps,'comp')}</section></div>`
 }
-export function playerInfo(p){
+export function playerInfo(p,showProfile=true){
   return `<div class="playerinfo">${avatar(p.agents[0][0],74)}<div><h2>${safe(p.name)}</h2><p>${p.n} 回合 · K/D ${fixed(p.kd,2)} · 交战均伤 ${fixed(p.damage)}</p></div></div>
-    <div class="row">${evidence('选手出场',p.rids,'出场 '+p.n,'btn') }${evidence('拿下首杀',p.fk_rids,'首杀 '+p.first_kill,'btn')}${evidence('大狙持有',p.op_rids,'持有大狙 '+p.start_operator,'btn')}</div>
+    <div class="row">${showProfile?btn('profile',icon('profiles',16)+'选手画像','btn solid',p.id):''}${evidence('选手出场',p.rids,'出场 '+p.n,'btn') }${evidence('拿下首杀',p.fk_rids,'首杀 '+p.first_kill,'btn')}${evidence('大狙持有',p.op_rids,'持有大狙 '+p.start_operator,'btn')}</div>
     ${[['常用英雄',p.agents],['开局持有武器',p.weapons]].map(([name,items],i)=>`<h3>${name}</h3>${i?'<p class="note">主副武器分别计数，同一回合可以同时持有两种武器。</p>':''}${items.map(([k,n])=>`<div class="abilityrow">${!i?avatar(k):icon('gun')}<span class="grow">${safe(zh(k))}</span><div class="track">${bar(n/p.n)}</div>${n} 回合</div>`).join('')}`).join('')}`
 }
 export function cards(list){

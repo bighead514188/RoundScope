@@ -21,6 +21,8 @@ def check(port, out):
             page.wait_for_selector("#workspace:not([aria-busy]) > *")
             page.evaluate("document.fonts.ready")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), page.url
+            for selector in (".top-inner", "nav"):
+                assert page.locator(selector).evaluate("el=>el.scrollWidth<=el.clientWidth+1"), selector
 
         def tab(key):
             page.click(f'nav button[data-v="{key}"]')
@@ -117,7 +119,40 @@ def check(port, out):
         action("sort", "kills")
         action("player")
         assert page.locator(".playerinfo").is_visible()
+        action("profile")
+        assert page.locator(".player-card").is_visible()
+        shot("RoundScope-profile")
+        players = page.request.get(url + "/api/report?team=79&map=lotus").json()["players"]
+        assert len(players) == page.locator(".profile-picks button").count()
+        for player in players:
+            action("pickPlayer", player["id"])
+            scores = [str(metric["score"]) for metric in player["profile"]["metrics"]]
+            assert page.locator(".card-stat").all_text_contents() == scores
+            assert page.locator(".profile-metric strong").all_text_contents() == scores
+            assert page.locator(".overall").text_content() == str(player["profile"]["overall"])
+            action("profileView", "radar")
+            assert page.locator(".axis-score").all_text_contents() == scores
+            action("profileView", "card")
+        action("profileView", "radar")
+        page.reload(wait_until="networkidle")
+        ready()
+        assert page.locator(".profile-chart b").inner_text() == player["name"]
+        shot("RoundScope-radar")
+        page.locator(".profile-metric").last.click()
+        trades = player["profile"]["metrics"][-1]
+        assert page.locator(".roundrow").count() == len(trades["hit_rids"])
+        action("subset", "1")
+        assert page.locator(".roundrow").count() == trades["n"]
+        page.locator(".roundrow").first.click()
+        page.wait_for_selector("#seek")
         action("close")
+        action("side", "attacker")
+        assert page.locator(".profile-chart b").inner_text() == player["name"]
+        filtered = page.request.get(url + "/api/report?team=79&map=lotus&side=attacker").json()
+        attack = next(p for p in filtered["players"] if p["id"] == player["id"])
+        assert attack["n"] < player["n"]
+        assert page.locator(".profile-metric small").first.inner_text().endswith(f"/ {attack['n']}")
+        action("reset")
         tab("brain")
         assert page.locator(".analysis-card").count() > 4
         tab("map")
@@ -139,10 +174,26 @@ def check(port, out):
         action("data")
         assert "6,826" in page.locator("#panel").inner_text()
         action("close")
+        # Deep links to late substitutes must reveal the selected player in either list layout.
+        page.goto(url + "/?team=99&page=profiles", wait_until="networkidle")
+        last = page.locator(".profile-picks button").last
+        last_id = last.get_attribute("data-v")
+        last.click()
+        for width, face in ((1461, "radar"), (710, "card"), (390, "radar")):
+            page.set_viewport_size({"width": width, "height": 844})
+            action("profileView", face)
+            page.reload(wait_until="networkidle")
+            ready()
+            active = page.locator(".profile-picks .active")
+            assert active.get_attribute("data-v") == last_id
+            assert active.evaluate("""el => {
+                const a=el.getBoundingClientRect(), b=el.parentElement.getBoundingClientRect()
+                return a.left>=b.left && a.right<=b.right && a.top>=b.top && a.bottom<=b.bottom
+            }""")
         for width in (1280, 1024, 768, 390):
             page.set_viewport_size({"width": width, "height": 844})
             page.goto(url, wait_until="networkidle")
-            for target in ("overview", "map", "users", "brain", "chart", "replay"):
+            for target in ("overview", "map", "profiles", "users", "brain", "chart", "replay"):
                 tab(target)
                 if target == "chart" and width == 390:
                     shot("RoundScope-phone")
@@ -164,9 +215,13 @@ def check(port, out):
 
         for width in (390, 1024, 1440):
             page.set_viewport_size({"width": width, "height": 930})
-            for target in ("overview", "map", "users", "brain", "chart", "replay"):
+            for target in ("overview", "map", "profiles", "users", "brain", "chart", "replay"):
                 tab(target)
                 check_english()
+                if target == "profiles":
+                    for face in ("card", "radar"):
+                        action("profileView", face)
+                        check_english()
                 if width == 1440 and target == "overview":
                     shot("RoundScope-English")
         page.locator(".chips button").first.click()

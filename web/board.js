@@ -2,9 +2,11 @@ import {$,safe} from './ui.js'
 import {english,zh,mapNames} from './lexicon.js'
 import {glyph} from './board-icons.js'
 import {abilities} from './abilities.js'
+import {abilityRange} from './ability-ranges.js'
+import {directional} from './ranges.js'
 import {callouts} from './callouts.js'
 import {newPlan,read,savePlan,listPlans,removePlan,importPlan,encodePlan,PlanConflict,prefix} from './board-store.js'
-import {renderer,hit,move,isShape} from './board-draw.js'
+import {renderer,hit,move,isShape,iconLimit} from './board-draw.js'
 
 const tr=(cn,en)=>english?en:cn
 const query=new URLSearchParams(location.search)
@@ -36,10 +38,10 @@ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n))
 const btn=k=>document.querySelector(`[data-do="${k}"]`)
 let plan,page=0,selection=-1,tool='select',agent='omen',slot='E',utility='smoke'
 let color=colors[0],team=0,width=5,drag,laser,space=false,show=false,unwritten=false
-let toastTimer,frame,pending,priorTool,ghost,backedUp=false
+let toastTimer,frame,pending,priorTool,ghost,hover,backedUp=false
 let revision=null,stale=false
 const undo=[],redo=[]
-const view={zoom:1,x:0,y:0,names:false,barriers:false,flip:false,scale:1}
+const view={zoom:1,x:0,y:0,names:false,barriers:false,ranges:true,flip:false,scale:1}
 const art=renderer(draw,()=>message(tr('地图或素材加载失败，请刷新重试','Could not load artwork. Reload to retry.')))
 function message(t){
   clearTimeout(toastTimer)
@@ -196,14 +198,16 @@ function renderKit(){
 function skills(){
   $('skills').innerHTML=`<div class="section-label">${zh(agent)} · ${tr('技能','Abilities')}</div>
     <div class="spells">${abilities[agent].map(a=>{
-      const t=english?a.en:a.zh
+      const t=(english?a.en:a.zh)+' · '+abilityRange(agent,a.key).label
       return `<button data-do="ability" data-value="${a.key}" title="${safe(t)}" aria-label="${a.key} ${safe(t)}"><small>${a.key}</small><img draggable="false" src="${a.icon}" alt=""></button>`
     }).join('')}</div>`
 }
 function renderViews(){
   const toggle=(k,ic,title)=>button(k,ic,title,true,view[k]?'lit':'')
   $('views').innerHTML=button('kit','menu',mapName(plan.map),true,'mobile')+
-    toggle('names','pin',tr('点位','Labels'))+toggle('barriers','layers',tr('开局屏障','Barriers'))+toggle('flip','flip',tr('翻转','Flip'))
+    toggle('names','pin',tr('点位','Labels'))+toggle('barriers','layers',tr('开局屏障','Barriers'))+
+    toggle('ranges','recon',tr('技能范围','Ability ranges'))+toggle('flip','flip',tr('翻转','Flip'))
+  btn('ranges').setAttribute('aria-pressed',String(view.ranges))
   $('history').innerHTML=button('undo','undo',tr('撤销','Undo'))+button('redo','redo',tr('重做','Redo'))+
     '<i class="cut"></i>'+button('clear','trash',tr('清空本阶段','Clear step'),'','danger')
   $('magnify').innerHTML=button('out','minus',tr('缩小','Zoom out'))+button('center','',Math.round(view.zoom*100)+'%',true)+
@@ -228,7 +232,7 @@ function stateUI(){
   $('hint').textContent=active?active+tr(' · 点击地图放置',' · Click to place'):tool==='select'?tr('滚轮缩放  ·  按住空格平移','Scroll to zoom  ·  Space to pan'):tools[tool]
 }
 function choose(k,v){
-  tool=k;selection=-1;laser=null
+  tool=k;selection=-1;laser=null;hover=null
   if(k==='agent'){agent=v;skills()}
   if(k==='utility')utility=v
   if(k==='ability')slot=v
@@ -236,13 +240,17 @@ function choose(k,v){
 }
 function inspect(){
   const o=selected(),box=$('inspector')
-  box.hidden=!o||show
+  const skill=o?.kind==='ability'?abilityRange(o.agent,o.slot):tool==='ability'?abilityRange(agent,slot):null
+  const help=skill&&view.ranges?`<div class="ability-info"><b>${safe(skill.name)} · ${safe(skill.label)}</b> ${safe(skill.description)}</div>`:''
+  box.hidden=(!o&&!help)||show
   if(box.hidden)return
+  box.classList.toggle('preview',!o)
+  if(!o){box.innerHTML=help;return}
   const shape=isShape(o)
   const range=(name,label,min,max,step,value)=>`<label>${label}<input data-prop="${name}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"></label>`
-  box.innerHTML=`<div class="inks">${colorsUI()}</div>
-    ${shape?range('width',tr('线宽','Stroke'),1,20,1,o.width):range('size',tr('大小','Size'),.4,3,.1,o.size||1)}
-    ${o.kind==='agent'||o.utility==='wall'?range('angle',tr('朝向','Angle'),-360,360,5,o.angle||0):''}
+  box.innerHTML=`${help}<div class="inks">${colorsUI()}</div>
+    ${shape?range('width',tr('线宽','Stroke'),1,20,1,o.width):range('size',tr('大小','Size'),.4,iconLimit(view.ranges&&plan.map,skill),.1,o.size||1)}
+    ${o.kind==='agent'||o.utility==='wall'||directional(skill)?range('angle',tr('朝向','Angle'),-360,360,5,o.angle||0):''}
     ${o.kind==='text'||o.kind==='number'?button('editText','text',tr('编辑文字','Edit text')):''}
     ${button('duplicate','copy',tr('复制','Duplicate'))}
     ${button('delete','trash',tr('删除','Delete'),false,'danger')}
@@ -289,7 +297,9 @@ function render(){
   view.x=clamp(view.x,-limit,limit);view.y=clamp(view.y,-limit,limit)
   view.left=(w-side)/2+view.x;view.top=(h-side)/2+view.y+(show?0:w<=520?-42:compact?-14:5)
   ctx.scale(dpr,dpr);ctx.translate(view.left,view.top);ctx.scale(view.scale,view.scale)
-  art.paint(ctx,plan.map,items(),view,selection,laser)
+  const cursor=hover&&point(hover.x,hover.y,false)
+  const preview=cursor&&{...cursor,agent,slot:hover.slot,color:colors[team],angle:facing(hover.slot)}
+  art.paint(ctx,plan.map,items(),view,selection,laser,preview)
   if(selected()&&!show){
     const y=view.top+(view.flip?1000-selected().y:selected().y)*view.scale
     const bottom=w<=520?140:w<=780?104:68
@@ -318,18 +328,22 @@ function nextNumber(){
   while(used.has(number))number++
   return String(number)
 }
+function facing(key){
+  if(key&&abilityRange(agent,key).anchor==='center')return 90
+  const spawn=side=>callouts[plan.map].find(p=>p.en===side+' Side Spawn')
+  const attack=spawn('Attacker'),defense=spawn('Defender')
+  const dx=defense.x-attack.x,dy=defense.y-attack.y
+  const forward=Math.abs(dx)>Math.abs(dy)?Math.sign(dx)*90:0
+  return team?(forward?-forward:180):forward
+}
 function placed(p){
   const o={...p,kind:tool,color,width}
   if(tool==='agent'||tool==='ability'){
     o.agent=agent;o.color=colors[team]
-    if(tool==='ability')o.slot=slot
-    else{
-      const spawn=side=>callouts[plan.map].find(p=>p.en===side+' Side Spawn')
-      const attack=spawn('Attacker'),defense=spawn('Defender')
-      const dx=defense.x-attack.x,dy=defense.y-attack.y
-      const forward=Math.abs(dx)>Math.abs(dy)?Math.sign(dx)*90:0
-      o.angle=team?(forward?-forward:180):forward
-    }
+    if(tool==='ability'){
+      o.slot=slot
+      if(directional(abilityRange(agent,slot)))o.angle=facing(slot)
+    }else o.angle=facing()
   }
   if(tool==='utility')o.utility=utility
   if(tool==='number')o.text=nextNumber()
@@ -364,7 +378,7 @@ function gestureStart(e){
   const p=point(e.clientX,e.clientY,false)
   const action=space||e.button===1?'hand':tool
   if(!p&&action!=='hand'){selection=-1;inspect();draw();return}
-  const i=p?hit(ctx,items(),p.x,p.y):-1
+  const i=p?hit(ctx,items(),p.x,p.y,view.ranges&&plan.map):-1
   if(action==='erase')return erase(i)
   canvas.setPointerCapture(e.pointerId)
   const start={id:e.pointerId,x:e.clientX,y:e.clientY,p,action}
@@ -382,6 +396,9 @@ function gestureStart(e){
   draw()
 }
 function gestureMove(e){
+  if(!drag&&tool==='ability'){
+    hover={x:e.clientX,y:e.clientY,slot};draw();return
+  }
   if(!drag||e.pointerId!==drag.id)return
   const p=point(e.clientX,e.clientY)
   const {action,original}=drag
@@ -413,6 +430,7 @@ function endGesture(cancel=false){
 }
 canvas.onpointerdown=gestureStart
 canvas.onpointermove=gestureMove
+canvas.onpointerleave=()=>{if(hover){hover=null;draw()}}
 canvas.onpointerup=e=>{if(e.pointerId===drag?.id){gestureMove(e);endGesture()}}
 canvas.onpointercancel=e=>{if(e.pointerId===drag?.id)endGesture(true)}
 canvas.oncontextmenu=e=>{e.preventDefault();if(!show){endGesture(true);choose('select')}}
@@ -476,7 +494,8 @@ function chooseMap(create){
 function help(){
   sheet(tr('教练战术板','Coach board'),`<div class="instructions">
     <h3>01  ${tr('布置站位与技能','Positioning and abilities')}</h3>
-    <p>${tr('选攻防方，再点击或拖入英雄。选择英雄后可以单独放置其技能。选中地图上的标记调整方向、大小或颜色。虚线圈和墙体长度仅供讲解，未按游戏内技能范围校准。','Choose a side. Click or drag an agent or one of their abilities onto the map. Select a marker to change its facing, size or color. Ability zones and walls are schematic.')}</p>
+    <p>${tr('选攻防方，再点击或拖入英雄、技能。选中标记调整朝向、图标大小或颜色。技能范围按地图比例示意，调整图标大小不会改变范围。标记放在预设落点或方向技能起点。','Choose a side. Click or drag an agent or ability onto the map. Place the marker on the planned target or origin of a directional skill. Select it to adjust direction, icon size or color. Scaled ability areas stay fixed when resizing icons.')}</p>
+    <p>${tr('虚线为战术参考，不模拟地形阻挡或版本差异。没有可靠尺寸的技能只显示说明。通用道具仍为自由示意。','Dashed skill outlines ignore terrain and patch changes. Skills without reliable dimensions show a note. Generic utility markers remain freeform.')}</p>
     <h3>02  ${tr('地图与工具','Map and tools')}</h3>
     <p>${tr('≈ 表示从复盘导入的推算位置。','≈ marks an estimated position imported from replay.')}</p>
     <p>${tr('金色为安包区，斜纹为墙体内部或掩体，亮边小块为箱体等物件。开局屏障图层同时标出终极球。地形是静态示意，不跟随比赛补丁、门或屏障状态变化。','Gold marks plant zones. Hatching marks structures and cover. Light outlines show props such as crates. Barriers also shows ultimate orbs. Static layout, independent of patch and door state.')}</p>
@@ -576,10 +595,10 @@ async function action(k,v){
       color=v;stateUI()
       if(selected())edit(()=>selected().color=v)
       break
-    case 'names':case 'barriers':case 'flip':
+    case 'names':case 'barriers':case 'flip':case 'ranges':
       view[k]=!view[k]
       if(k==='flip'){view.x*=-1;view.y*=-1}
-      renderViews();draw();break
+      renderViews();inspect();draw();break
     case 'in':zoom(1.3);break
     case 'out':zoom(1/1.3);break
     case 'center':case 'fit':resetView();zoom(1);break
@@ -647,12 +666,15 @@ kit.onpointermove=e=>{
     el.className='ghost';el.innerHTML=ghost.button.innerHTML;document.body.append(el)
   }
   if(ghost.el)ghost.el.style.transform=`translate(${e.clientX-22}px,${e.clientY-22}px)`
+  if(ghost.el&&ghost.button.dataset.do==='ability'){
+    hover={x:e.clientX,y:e.clientY,slot:ghost.button.dataset.value};draw()
+  }
 }
-kit.onpointercancel=()=>{ghost?.el?.remove();ghost=null}
+kit.onpointercancel=()=>{ghost?.el?.remove();ghost=null;hover=null;draw()}
 kit.onpointerup=e=>{
   if(!ghost?.el){ghost=null;return}
   const {do:k,value:v}=ghost.button.dataset
-  ghost.el.remove();ghost={dismiss:true}
+  ghost.el.remove();ghost={dismiss:true};hover=null;draw()
   setTimeout(()=>{if(ghost?.dismiss)ghost=null},0)
   const p=point(e.clientX,e.clientY,false)
   if(p&&document.elementFromPoint(e.clientX,e.clientY)===canvas){choose(k,v);place(p);hideKit()}

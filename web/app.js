@@ -5,12 +5,13 @@ import {readMark,editor,saveMark} from './notes.js'
 import {zoomable,plot} from './radar.js'
 import {reviewMarkup,activate,playAction,stop,snapshotPlan} from './replay.js'
 import {glyph} from './board-icons.js'
+import {profiles,revealPlayer} from './profiles.js'
 
-const tabs={overview:'战术总览',map:'技能地图',users:'选手与经济',brain:'战术模式',chart:'对照分析',replay:'回合档案'}
+const tabs={overview:'战术总览',map:'技能地图',profiles:english?'Profiles':'选手画像',users:'选手与经济',brain:'战术模式',chart:'对照分析',replay:'回合档案'}
 const mapDefaults={hero:'',caster:'',ability:'',window:'opening',layer:'utility',at:'0',view:'heat'}
 const advanced={patch:'',against:'',buy:'',series:'',composition:'',weapon:''}
 const defaults={team:'79',map:'lotus',side:'',page:'overview',...mapDefaults,...advanced}
-const s={...defaults,sort:'n',asc:false}
+const s={...defaults,sort:'n',asc:false,player:'',face:'card'}
 const dialog=$('panel')
 let request=0,replayId=0,timeout,stack=[],evIndex,archiveMode='',archiveQ=''
 let rowsById=new Map()
@@ -42,12 +43,18 @@ function stateUrl(){
   const q=new URLSearchParams()
   if(english)q.set('lang','en')
   for(const k of Object.keys(defaults))if(s[k]&&s[k]!==defaults[k])q.set(k,s[k])
+  if(s.page==='profiles'){
+    if(s.player)q.set('player',s.player)
+    if(s.face==='radar')q.set('face','radar')
+  }
   return location.pathname+(q.size?'?'+q:'')
 }
 function restore(){
   const query=new URLSearchParams(location.search)
   for(const k of Object.keys(defaults))s[k]=query.get(k)||defaults[k]
   if(!Object.hasOwn(tabs,s.page))s.page='overview'
+  s.player=s.page==='profiles'?query.get('player')||'':''
+  s.face=s.page==='profiles'&&query.get('face')==='radar'?'radar':'card'
   if(!currentTeam())s.team=s.cat.teams[0].id
   if(!currentMap())s.map=currentTeam().maps[0].id
   if(!['','defender','attacker'].includes(s.side))s.side=''
@@ -100,10 +107,16 @@ function content(){
   registry.length=0;header()
   const d=s.report
   rowsById=new Map([...d.rounds,...d.peers].map(r=>[r.rid,r]))
-  $('workspace').innerHTML=d.n?({overview,map:mapView,users:roster,brain:tactics,chart:compare,replay:archive}[s.page])(s,d)
+  if(s.page==='profiles'&&d.n&&!d.players.some(p=>p.id===s.player)){
+    s.player=d.players[0]?.id||''
+    history.replaceState(null,'',stateUrl())
+  }
+  $('workspace').innerHTML=d.n?({overview,map:mapView,profiles,users:roster,brain:tactics,chart:compare,replay:archive}[s.page])(s,d)
     :`<div class="box zero">${icon('filter',32)}<h2>当前条件没有匹配回合</h2><p>试试移除版本、对手或装备限制。</p>${btn('reset','清除筛选','btn solid')}</div>`
   if($('main-map')){zoomable($('main-map'));paint()}
+  if(s.page==='profiles')revealPlayer()
 }
+window.addEventListener('resize',()=>{if(s.page==='profiles')revealPlayer()})
 async function load(push=true,mapOnly=false){
   const id=++request
   if(push)history.pushState(archiveState(),'',stateUrl())
@@ -298,7 +311,18 @@ document.addEventListener('click',async ev=>{
       dialog.close();resetMap();load();break
     case 'close':dialog.close();break
     case 'back':back();break
-    case 'player':modal('选手画像',playerInfo(s.report.players.find(p=>p.id===v)));break
+    case 'player':modal(english?'Player details':'选手详情',playerInfo(s.report.players.find(p=>p.id===v),s.page!=='profiles'));break
+    case 'profile':{
+      dialog.close()
+      s.player=v;s.face='card';changePage('profiles');break}
+    case 'pickPlayer':case 'profileView':{
+      if(act==='pickPlayer')s.player=v
+      else s.face=v
+      history.replaceState(null,'',stateUrl())
+      content()
+      const active=document.querySelector(`[data-act="${act}"][aria-pressed="true"]`)
+      active?.focus({preventScroll:true})
+      break}
     case 'evidence':evidenceDialog(registry[+v]);break
     case 'subset':evidenceDialog(evIndex,+v);break
     case 'round':showRound(v);break
@@ -332,6 +356,7 @@ document.addEventListener('change',ev=>{
   if(!k||dialog.open||ev.target.closest('[inert]'))return
   if(k==='result'){archiveMode=v;rememberArchive();content();return}
   if(k==='team'||k==='map'){
+    if(k==='team')s.player=''
     s[k]=v
     if(!currentMap())s.map=currentTeam().maps[0].id
     Object.assign(s,advanced,mapDefaults);archiveMode=archiveQ='';load()

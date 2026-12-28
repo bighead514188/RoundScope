@@ -2,6 +2,8 @@ import {$,icon,ms,avatar,num,btn,zone,side,safe,empty,buyNames,choose} from './u
 import {zh,english} from './lexicon.js'
 import {glyph} from './board-icons.js'
 import {radar,zoomable} from './radar.js'
+import {abilityRange} from './ability-ranges.js'
+import {replayRanges} from './ranges.js'
 const labels={
   'round-ended-freezetime':'屏障降下','team-won-round':'回合判胜',
   'player-completed-plantBomb':'完成安包','player-completed-defuseBomb':'完成拆包',
@@ -31,7 +33,9 @@ export function reviewMarkup(data,cat){
       <b id="clock"></b>${choose('speed','2',['1','2','4','8'].map(x=>[x,x+'×']),'播放倍速')}</div>
       <div class="replay-note"><span class="mint">● ${safe(r.team_name)}</span><span class="red">● ${safe(r.opponent_name)}</span>
         <label class="estimates"><input id="show-estimates" type="checkbox" checked> ≈ 显示估算站位</label>
+        <label class="estimates ability-toggle"><input id="show-ranges" type="checkbox" checked> ${english?'Ability ranges':'技能范围'}</label>
         ${btn('fromReplay',glyph('board',15)+(english?'Open positions in board':'在战术板推演'),'to-board push')}</div>
+      <div id="range-info"></div>
       <div id="lineups"></div>
     </div>
     <div class="event-panel">
@@ -64,10 +68,12 @@ function timeline(){
     const thumb=a?avatar(a.agent,25):icon('diamond',17)
     rows.push(btn('seek',`<small>${e.phase==='buy'?'准备':(e.elapsed_ms/1000).toFixed(1)+'s'}</small>${thumb}
       <span class="logtext"><b class="${team?'mint':'red'}">${safe(actor)}</b> ${safe(label)} ${safe(b?.player_name||(k.endsWith('item')?zh(e.target_id):''))} ${e.enemy_damage??''}
-      ${e.zone?`<small>${zone(e.zone)} 附近</small>`:''}</span>`,'logline',i,`${e.event_id} · ${e.seq}/${e.event_index}`))
+      ${e.zone?`<small>${zone(e.zone)} 附近</small>`:''}
+      ${ability?`<small class="range-label">${safe(abilityRange(a?.agent,e.target_id,english,data.round.patch).label)}</small>`:''}</span>`,'logline',i,`${e.event_id} · ${e.seq}/${e.event_index}`))
   })
   $('eventlog').innerHTML=rows.join('')||empty('此范围无事件')
   active.logs=[...$('eventlog').children].filter(n=>n.dataset.act)
+  active.liveCasts=active.logs.map(n=>data.events[n.dataset.v]).filter(e=>e.phase==='live'&&e.kind==='player-used-ability')
   active.highlight=-1
 }
 function draw(at,selected=null,scroll=true){
@@ -107,7 +113,11 @@ function draw(at,selected=null,scroll=true){
     lines[group].push(`<div class="fighter ${!outside&&state?.alive===false?'out':''}">${avatar(p.agent,23)}<b>${safe(p.player_name)}</b>
       <span>${safe(zh(p.primary_weapon||p.sidearm))}</span><strong>${outside?'—':state?.alive===false?'阵亡':state?.health??'?'}</strong></div>`)
   })
-  const cast=relevant||data.events.findLast(e=>e.phase==='live'&&e.xy&&e.elapsed_ms<=t&&e.elapsed_ms>t-650)
+  // Keep the last visible cast readable through playback. Three seconds is UI time
+  // on the replay clock, never an estimate of the ability's in-game duration.
+  const cast=relevant?(relevant.kind==='player-used-ability'?relevant:null):
+    active.liveCasts.findLast(e=>e.elapsed_ms<=t&&e.elapsed_ms>t-3000)??null
+  active.ranges(cast,active.names[cast?.actor_id],$('show-ranges').checked)
   if(cast?.xy)points.push(`<span class="cast-marker" style="left:${cast.xy[0]*100}%;top:${cast.xy[1]*100}%">${icon('cross',29)}</span>`)
   $('replay-map').querySelector('.pieces').innerHTML=points.join('')
   $('lineups').innerHTML=lines.map((a,i)=>`<div><div class="line"><b class="${i?'red':'mint'}">${safe(i?r.opponent_name:r.team_name)}</b><small>开局装备 ${num(i?r.opp_loadout:r.loadout)}</small></div>${a.join('')}</div>`).join('')
@@ -119,11 +129,13 @@ export function activate(data,point){
   stop()
   active={data,t:0,names:Object.fromEntries(data.players.map(p=>[p.player_id,p]))}
   zoomable($('replay-map'))
+  active.ranges=replayRanges(data.round,pause)
   const event=point&&point.ability!=='operator'?data.events.findIndex(e=>e.kind==='player-used-ability'&&
     (!point.phase||point.phase===e.phase)&&e.elapsed_ms===point.t&&e.target_id===point.ability&&active.names[e.actor_id]?.player_name===point.name):-1
   if(event>=0&&data.events[event].phase==='buy')document.querySelector('[data-choice=etype]').value='prep'
   timeline(); draw(point?.t??0,event>=0?event:null)
   $('show-estimates').onchange=()=>draw(active.t,active.selected,false)
+  $('show-ranges').onchange=()=>{active.highlight=-1;draw(active.t,active.selected)}
   $('seek').oninput=e=>{pause();draw(+e.target.value)}
   for(const k of ['etype','owner'])document.querySelector(`[data-choice="${k}"]`).onchange=()=>{
     pause()

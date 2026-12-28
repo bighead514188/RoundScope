@@ -18,6 +18,8 @@ export function zone(s){
     .replace(' Bend',' 拐角').replace(' Top',' 高台').replace(' Bottom',' 下层').replace(' Drop',' 下落点').replace(' Hut',' 小屋'))
 }
 const icons={
+  profiles:'M4 4l8-2 8 2v12l-8 6-8-6zM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0M7.5 16c.7-3 8.3-3 9 0',
+  hexagon:'M12 2l9 5v10l-9 5-9-5V7zM12 6l5 4-2 6-6 1-2-8z',
   overview:'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',
   map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16',
   users:'M15.5 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M12.5 7.5a3.75 3.75 0 1 0-7.5 0 3.75 3.75 0 1 0 7.5 0 M16 4a3.6 3.6 0 0 1 0 7M17 15a5 5 0 0 1 5 5v1',

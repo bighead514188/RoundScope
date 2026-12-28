@@ -39,6 +39,10 @@ The full selection is required for the independent comparisons below. The fallba
 
 ## Methodology and limitations
 
+In the current source build, open [Profiles](http://127.0.0.1:8765/?lang=en&page=profiles) and switch between Card and Radar. The portrait shows the most played agent in the selected sample. Six equally weighted percentile ratings cover kills, damage, first kills, assists, deathless rounds and five-second trades. The reference groups each player by team across the snapshot. Review the actual values and click a metric to check the relevant rounds, especially for small samples.
+
+On the board, preview an ability and rotate directional areas. In a replay, select a cast to see an approximate area or a note on how the ability works. The cross locates the caster. Click the map to try a hypothetical placement. Area guides use PC reference values and can differ across patches. Terrain, hit detection and actual landing points remain unknown.
+
 The parser reconciles final map scores with the independent score index. Invalid boundaries and rollbacks are quarantined. Live time begins at barrier drop and ends at the round decision. Team-only Spike plants count for the attacking team without personal credit. Every one-second frame uses updates available at that time. A location expires two seconds after the last change. In the tested snapshot 52.43% of alive player frames have such a position. An empty area is inconclusive.
 
 Map coordinates show the interpolated caster position from the Cloud9 supplement. These are retrospective estimates. They cannot establish a landing location, line of sight or a continuous path. Nearest callouts within 18 m approximate zones. Placement cards count one round per zone and can overlap. Utility counts retain unlocated casts.

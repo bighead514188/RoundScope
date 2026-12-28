@@ -73,5 +73,13 @@ if __name__ == "__main__":
         lines.extend("    " + json.dumps(p, ensure_ascii=False) + "," for p in points)
         lines.append("  ],")
     lines.append("}")
+    # Replay and the board share a 1000-unit square. GRID positions use cm.
+    scale = {}
+    for name in maps:
+        a, b, *_ = MAPS[name]["transform"]
+        if abs(a) != abs(b) or a == 0:
+            raise ValueError(f"{name}: non-uniform map scale")
+        scale[name] = round(abs(a) * 100 * 1000, 8)
+    lines.append("export const mapUnitsPerMeter = " + json.dumps(scale))
     (ROOT / "web" / "callouts.js").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print(f"{len(maps)} maps, {sum(map(len, maps.values()))} callouts")

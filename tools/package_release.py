@@ -27,7 +27,7 @@ def source():
              "requirements.txt", "requirements-notebook.txt", "requirements-server.txt", "requirements-dev.txt",
              "start.cmd", ".run/RoundScope.run.xml", "scout/maps.json"]
     for directory, suffixes in {
-        "scout": {".py"}, "tests": {".py"}, "tools": {".py", ".cmd"}, "valprep": {".py", ".sql"},
+        "scout": {".py"}, "tests": {".py", ".mjs"}, "tools": {".py", ".cmd"}, "valprep": {".py", ".sql"},
         "docs": {".md", ".txt"}, "web": {".html", ".js", ".css", ".woff2", ".png", ".svg"},
     }.items():
         files.extend(sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / directory).rglob("*")

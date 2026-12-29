@@ -10,6 +10,25 @@ from scout.service import Scout
 from valprep.build import validate
 
 
+def check_profile(profile, appearances):
+    metrics = profile["metrics"]
+    assert [m["key"] for m in metrics] == ["kpr", "adr", "opening", "apr", "survival", "trade"]
+    for metric in metrics:
+        assert len(metric["details"]) == 3
+        assert metric["details"][0]["key"] == metric["key"]
+        for detail in metric["details"]:
+            eligible = detail.get("rids", metric["rids"])
+            hits = detail.get("hit_rids", metric["hit_rids"])
+            assert set(hits) <= set(eligible) <= appearances
+            assert len(set(eligible)) == detail["n"] == len(eligible)
+            assert len(hits) == len(set(hits))
+            assert (detail["value"] is None) == (not eligible)
+            assert (detail["score"] is None) == (not eligible or detail["reference_n"] < 2)
+            assert detail["score"] is None or 0 <= detail["score"] <= 99
+        assert (metric["score"] is None) == any(d["score"] is None for d in metric["details"])
+    assert (profile["overall"] is None) == any(m["score"] is None for m in metrics)
+
+
 def check(snapshot):
     t0 = time.perf_counter()
     scout = Scout(snapshot)
@@ -32,22 +51,17 @@ def check(snapshot):
                 assert sum(len(p["rids"]) for p in report["players"]) == 5*report["n"]
                 assert sum(p["n"] for p in report["spatial"]["zones"]) == report["spatial"]["located"]
                 team_ids = {r["rid"] for r in report["rounds"]}
+                check_profile(report["team_profile"], team_ids)
+                assert report["team_profile"]["metrics"][0]["total"] == sum(r["kills"] for r in report["rounds"])
                 for player in report["players"]:
                     profile = player["profile"]
                     appearances = set(player["rids"])
                     assert appearances <= team_ids and len(appearances) == player["n"]
+                    check_profile(profile, appearances)
                     metrics = {m["key"]: m for m in profile["metrics"]}
-                    assert set(metrics) == {"kpr", "adr", "opening", "apr", "survival", "trade"}
                     assert metrics["kpr"]["total"] == player["kills"]
                     assert metrics["opening"]["hit_rids"] == player["fk_rids"]
                     assert metrics["adr"]["n"] == player["damage_n"]
-                    for metric in metrics.values():
-                        eligible = set(metric["rids"])
-                        assert set(metric["hit_rids"]) <= eligible <= appearances
-                        assert len(eligible) == metric["n"] == len(metric["rids"])
-                        assert (metric["value"] is None) == (not eligible)
-                        assert metric["score"] is None or 0 <= metric["score"] <= 99
-                    assert (profile["overall"] is None) == any(m["score"] is None for m in metrics.values())
                 peers = {r["rid"] for r in report["peers"]}
                 assert not peers & team_ids
                 assert all(scout.rows[rid]["opponent_id"] != team["id"] for rid in peers)

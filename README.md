@@ -1,4 +1,4 @@
-# RoundScope 1.0　无畏契约战队分析系统
+# RoundScope 1.1　无畏契约战队分析系统
 
 [中文工作台](http://127.0.0.1:8765/) · [English interface](http://127.0.0.1:8765/?lang=en) · [Judge guide & methodology](docs/JUDGING.md) · [教练速查](docs/coach.md) · [私有部署](docs/deployment.md) · [验收记录](docs/validation.md) · [待优化问题清单](docs/backlog.md)
 
@@ -12,16 +12,18 @@ RoundScope 让教练从队伍习惯直接跳到原回合。支持敌队侦察、
 | --- | --- |
 | 战术总览 | 结合回合胜率、首杀、转化、手枪局和最近比分，选出复查对象 |
 | 技能地图 | 按选手、英雄、技能和时间窗比较准备期与实战释放区域。显示热力图和散点图，点击热点跳转到对应事件。切换冥驹图层看开局持有者、持有变化和分时位置 |
-| [选手画像](http://127.0.0.1:8765/?page=profiles) | 选择出场选手，用卡面或六轴雷达图看击杀、伤害、首杀、助攻、生存与补枪。点击任一指标复查回合 |
+| 能力画像 | 查看[选手画像](http://127.0.0.1:8765/?page=profiles)与[战队画像](http://127.0.0.1:8765/?page=profiles&subject=team)，对比不同选手、战队或同一对象在两组条件下的六维评分和 18 项明细，复查各自的回合 |
 | 选手与经济 | 查看选手明细、首杀首死、伤害、助攻、武器、攻防目标、装备对位与阵容表现 |
 | 战术模式 | 复查 5 秒补枪、开局双人施法、同伴间距、重复开局和技能首次释放时间 |
 | 对照分析 | 核对同英雄开局使用率差异、独立对照、未命中回合、上回合结果、近期变化和按系列赛留出的模型误差 |
 | 回合档案 | 逐秒查看双边阵容、位置、血量与事件。按日期、对手和笔记搜索，可收藏并导出简报 |
 | [战术板](http://127.0.0.1:8765/board.html) | 自选地图、英雄、技能与道具。分阶段画路线、记录分工、演示和导出。也可从复盘带入当前切片的可见站位 |
 
-### 选手画像、战术板与复盘
+### 能力画像、战术板与复盘
 
-画像默认展示常用英雄、综合分和六项分数。切换雷达图保留选手与筛选。各项得分来自全库分布，筛选后仍用同一参照。分数用于定位复查方向，样本少时波动较大。详见[六维评分与分母](docs/player-cards.md)。
+选手卡和战队卡分别标注常用角色和常用阵容。击杀、伤害、首杀、助攻、生存、补枪各由三项细分评分组成。选手与战队各自参照全库同类样本，筛选后仍用同一参照。分数用于定位复查方向，样本少时波动较大。详见[六维评分与分母](docs/player-cards.md)。
+
+点「对比」进入[选手对比](http://127.0.0.1:8765/?page=profiles&compare=1)或[战队对比](http://127.0.0.1:8765/?page=profiles&subject=team&compare=1)。左右可以独立选择地图、攻防和高级筛选，也可以选择同一名选手或同一支战队。试试[对比 Cloud9 在莲华古城的进攻与防守](http://127.0.0.1:8765/?page=profiles&subject=team&compare=1&team=79&map=lotus&side=attacker&compareTeam=79&compareMap=lotus&compareSide=defender)。数值默认左右并排，雷达图默认分开，可切换为「重叠对比」。
 
 战术板和复盘默认开启「技能范围」。战术板可预览、放置和转向。复盘中点击技能事件可看示意、尺寸或生效条件。对落点未知的范围技能，点击地图可以自由试放，试放结果不计入比赛数据。详见[技能尺寸与来源](docs/ability-ranges.md)。
 
@@ -40,7 +42,7 @@ RoundScope 让教练从队伍习惯直接跳到原回合。支持敌队侦察、
 3. 选择[查看分布](http://127.0.0.1:8765/?side=attacker&page=map&hero=neon&ability=fast-lane&window=early&patch=10.06)。20 个可分区回合中有 16 个从 A 大厅附近释放。点击热点、选择回合，确认首轮道具和队友跟进。施法者位置无法证明技能落点或最终进攻方向。
 4. 在复盘底部写笔记并收藏。笔记只保存在当前浏览器和站点，按战队视角保存，不随链接共享。导出简报包含当前全局筛选范围的指标、重点样本、反例、建议和收藏。导出前检查笔记内容。地图的局部筛选仅影响图层。
 
-## 1.0 数据与启动
+## 数据与启动
 
 当前选取 VCT Americas、Masters Toronto 及 Cloud9 GC 相关赛事。139 个来源中纳入 129 场系列赛、30 支战队、12 张地图、323 个地图局、6,826 回合、5,430,420 个选手时间切片和 241,364 次全阶段技能事件。10 段不完整、回滚、无效或缺关键边界的数据隔离在 `sessions`。数据中心显示本地实际覆盖和 UTC 日期。比赛索引更新后数量可能变化。
 
@@ -59,15 +61,16 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe -m tools.check_snapshot
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe tools/check_profiles.py
 .\.venv\Scripts\python.exe tools/check_ui.py --out build
 .\.venv\Scripts\python.exe tools/check_board.py
 .\.venv\Scripts\python.exe tools/check_ranges.py
-node --test tests/ability-ranges.test.mjs
+node --test tests/ability-ranges.test.mjs tests/report-scope.test.mjs
 .\.venv\Scripts\python.exe tools/package_windows.py
 .\.venv\Scripts\python.exe tools/package_release.py
 ```
 
-Python 单元测试使用合成数据。技能字典测试使用 Node.js 24，运行工作台无需安装 Node.js。快照检查覆盖所有已选战队与地图。浏览器测试使用本机 Edge、完整赛区快照、默认端口和无密码的本地服务。测试使用临时浏览器上下文。`build` 内的截图、简报仅供本地检查。
+Python 单元测试使用合成数据。技能字典和对比筛选测试使用 Node.js 24，运行工作台无需安装 Node.js。快照检查覆盖所有已选战队与地图。启动无密码的本机服务后，`tools/check_profiles.py` 可使用 Chromium 或 Edge 检查两类画像，支持含常规地图和英雄的合成快照。若当前队伍有多张地图，还会检查跨图对比。全赛区浏览器验收使用本机 Edge、完整赛区快照和默认端口。测试使用临时浏览器上下文。`build` 内的截图、简报仅供本地检查。
 
 ## M01 时间切片示例
 

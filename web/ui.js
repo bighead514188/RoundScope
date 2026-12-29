@@ -7,6 +7,12 @@ export const fixed = (n,d=1)=> n==null?'—':n.toFixed(d)
 export const ms = n=> n==null?'—': (n<0?'−':'') + Math.floor(Math.abs(n)/60000)+':'+String(Math.floor(Math.abs(n)/1000)%60).padStart(2,'0')
 export const side = s=> s==='attacker'?'进攻':s==='defender'?'防守':'全阵营'
 export const buyNames = {pistol:'手枪局',eco:'节省',light:'轻装',mixed:'混装',full:'全装',unknown:'未知'}
+export function filterLabels(s,map){
+  const opponent=map.games.find(g=>g.opponent===s.against)?.name||s.against
+  const labels={patch:'版本 '+s.patch,against:'对阵 '+opponent,buy:buyNames[s.buy],series:'系列赛 '+s.series,
+    composition:s.composition.split('+').map(zh).join(' · '),weapon:'持有 '+zh(s.weapon)}
+  return Object.entries(labels).filter(([key])=>s[key])
+}
 export const windows = {opening:'前 20 秒',early:'0 – 10 秒',early_full:'前 10 秒 · 排除短回合',late:'10 – 20 秒',middle:'20 – 40 秒',end:'40 秒后',round:'整回合',prep:'准备阶段'}
 export const eventTime=point=>point.phase==='buy'?'准备期':(point.t/1000).toFixed(1)+'s'
 export function zone(s){

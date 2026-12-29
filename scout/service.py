@@ -9,7 +9,7 @@ import duckdb
 
 from .analytics import economy, first_casts, players, splits, summary
 from .intelligence import analyze
-from .player_cards import build_reference, player_profiles
+from .player_cards import build_reference, player_profiles, team_profile
 from .profiles import operators, review_cards
 from .spacing import spacing
 from .setups import setups
@@ -22,6 +22,7 @@ FIELDS = {"team": "team_id", "map": "map_name", "side": "side", "against": "oppo
           "weapon": "weapons"}
 SLICE_TIMES = (0, 5, 10, 15, 20, 30, 40)
 MAP_OPTIONS = {"window", "caster", "hero", "ability", "layer", "at"}
+PROFILE_FIELDS = ("id", "name", "n", "agents", "rids", "profile")
 BRIEF = (*K, "rid", "team_id", "team_name", "opponent_name", "map_name", "live_start", "patch",
          "score_before", "opp_score_before", "side", "won", "buy", "opp_buy", "first_kill",
          "first_kill_ms", "duration_ms", "plant_ms", "loadout", "opp_loadout", "operators",
@@ -131,11 +132,12 @@ class Scout:
         self.teams = team_catalog(self.universe)
         self.by_team = dict(group_rows(self.universe, "team_id"))
         self._player_reference = build_reference(self.universe)
+        self._team_reference = build_reference(self.universe, team=True)
         self.settings = next(records(self.db, "SELECT * FROM settings"))
         self.settings["op_times"] = [t for t in SLICE_TIMES if t * 1000 % self.settings["step_ms"] == 0]
         self.info = dict(teams=self.teams, maps={m:markers(m) for m in {r["map_name"] for r in self.universe}},
                          sessions=list(records(self.db, "SELECT * FROM sessions ORDER BY series_id, session_no")),
-                         settings=self.settings, version="1.0.0", start=self.universe[0]["live_start"][:10],
+                         settings=self.settings, version="1.1.0", start=self.universe[0]["live_start"][:10],
                          end=self.universe[-1]["live_start"][:10],
                          stats=next(records(self.db, """
                          SELECT count(DISTINCT series_id) AS series, count(DISTINCT game_id) AS games,
@@ -165,34 +167,44 @@ class Scout:
         filters.setdefault("map", Counter(r["map_name"] for r in source).most_common(1)[0][0])
         if filters.get("window", "opening") not in WINDOWS or filters.get("at","0") not in set(map(str,SLICE_TIMES)):
             raise ValueError("未知时间窗")
-        if filters.get("layer","utility") not in ("utility","op") or filters.get("mode","full") not in ("full","spatial"):
+        mode = filters.get("mode", "full")
+        if filters.get("layer", "utility") not in ("utility", "op") or mode not in ("full", "spatial", "profiles"):
             raise ValueError("未知分析方式")
         main = tuple((k,filters[k]) for k in FIELDS if k in filters)
+        if mode == "profiles":
+            if filters.get("layer") != "op" and filters.get("ability") and not filters.get("hero"):
+                raise ValueError("筛选技能时请指定英雄")
+            return self._report(main, profiles_only=True)
         rows = [r for r in source if matches(r, main)]
         result = spatial(rows, filters, step_ms=self.settings["step_ms"])
         result["setups"] = setups(rows, result)
-        if filters.get("mode") == "spatial":
+        if mode == "spatial":
             return result
         return dict(self._report(main), spatial=result)
 
-    def _compute(self, main):
+    def _compute(self, main, *, profiles_only=False):
         args = dict(main)
         rows = [r for r in self.by_team[args["team"]] if matches(r, main)]
+        roster = players(rows)
+        profiles = player_profiles(rows, self._player_reference)
+        for p in roster:
+            p["profile"] = profiles[p["id"]]
+        result = dict(scope=args, n=len(rows), rounds=[brief(r) for r in reversed(rows)],
+                      players=roster, team_profile=team_profile(rows, self._team_reference))
+        if profiles_only:
+            result["players"] = [{k: p[k] for k in PROFILE_FIELDS} for p in roster]
+            return result
+
         intel = analyze(rows, self.universe)
         intel["tendencies"] = review_cards(tendencies(rows, self.universe), rows)
         with closing(self.db.cursor()) as con:
             intel["spacing"] = spacing(con, rows)
         peer_ids = {rid for card in intel["benchmarks"] + intel["tendencies"] for rid in card["peer_rids"]}
         abilities = sorted({(e["agent"], e["ability"]) for r in rows for e in r["casts"] + r["pre"]})
-        roster = players(rows)
-        profiles = player_profiles(rows, self._player_reference)
-        for p in roster:
-            p["profile"] = profiles[p["id"]]
-        return dict(scope=args, n=len(rows), games=len({r["game_id"] for r in rows}),
+        return dict(result, games=len({r["game_id"] for r in rows}),
                     series=len({r["series_id"] for r in rows}),
-                    rounds=[brief(r) for r in reversed(rows)],
                     peers=[brief(self.rows[rid]) for rid in sorted(peer_ids)],
-                    kpis=summary(rows), players=roster, intelligence=intel,
+                    kpis=summary(rows), intelligence=intel,
                     economy=economy(rows), openings=first_casts(rows), skills=abilities, operators=operators(rows),
                     opponents=splits(rows, "opponent_name"), patches=splits(rows, "patch"))
 

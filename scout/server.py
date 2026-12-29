@@ -172,7 +172,7 @@ def main(desktop=False):
                         return
             except OSError:
                 pass
-    print(f"RoundScope 1.0   |   Loading {args.db.name} ...", flush=True)
+    print(f"RoundScope 1.1   |   Loading {args.db.name} ...", flush=True)
     scout = Scout(args.db)
     try:
         server = create_server(create_app(scout, password=password), host=args.host, port=args.port,

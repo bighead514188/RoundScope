@@ -1,4 +1,4 @@
-# RoundScope 1.0 模块、接口与边界
+# RoundScope 1.1 模块、接口与边界
 
 七个模块共用一份只读快照。主键为系列赛、数据流、地图局与回合号，服务端追加战队 ID 得到 `rid`。离线数据清洗、实时筛选、赛后统计和模型验证分层执行。分析窗口止于判胜。选手死亡、复活和同一毫秒内的事件依靠 GRID 顺序处理。
 
@@ -16,7 +16,9 @@
 | M06 适应性与跨队基准 | M02、M05 | 观察同侧输赢后衔接、最近四场变化、同条件跨队基准。`tendencies.py` 控制地图、版本、攻防和英雄，排除直接交手，逐队剔除复核方向，并以 Wilson 区间排序 |
 | M07 教练工作台 | M01 至 M06 | `service.py` 维护只读索引和证据。`server.py` 处理静态文件和接口。`web/` 负责中文和英文视图、局部地图、回放、浏览器笔记和打印导出 |
 
-「选手画像」复用 M02 的选手数据和 M04 的补枪配对。`scout/player_cards.py` 在服务启动时建立参照分布，按筛选计算 `players[].profile`，供 `web/profiles.js` 的卡面和雷达图共用。页面参数 `player`、`face` 只控制展示。详见[六维评分](player-cards.md)。
+「能力画像」复用 M02 的选手和战队数据及 M04 的补枪配对。`scout/player_cards.py` 在服务启动时分别建立参照分布，按筛选计算 `players[].profile`、`team_profile` 和每维的 `details`，供 `web/profiles.js` 和 `web/profile-compare.js` 共用。页面参数 `subject`、`player`、`face`、`axis` 控制主体、视图和展开项。详见[六维评分](player-cards.md)。
+
+`compare=1` 开启对比，雷达图用 `overlay=1` 开启重叠。左侧沿用全局参数，右侧使用 `compareTeam`、`comparePlayer`、`compareMap`、`compareSide`、`compareAgainst`、`comparePatch`、`compareBuy`、`compareWeapon`、`compareComposition`、`compareSeries`。`web/report-scope.js` 负责恢复和写入右侧筛选。旧链接缺少 `compareMap` 时，右侧初始沿用左侧筛选。新链接始终写入 `compareMap`，省略的右侧攻防和高级筛选表示无限制。
 
 战术板及复盘通过 `web/ability-ranges.js` 读取[范围字典](ability-ranges.md)，共用 `web/ranges.js` 绘图。`tools/build_callouts.py` 根据底图变换生成每米对应的地图单位。战术假设、手动试放和参考轮廓均不进入原始事件或统计。
 
@@ -33,7 +35,8 @@
 | --- | --- |
 | `GET /api/health` | 服务存活状态 |
 | `GET /api/catalog` | 战队、地图、可用武器、系列赛、对手、版本、阵容、总量、数据流校验与切片设置 |
-| `GET /api/report?team=79&map=lotus` | `scope`、`n`、`series`、`games`、`rounds`、`peers`、`kpis`、`players`、`economy`、`operators`、`intelligence`、`openings`、`skills`、`spatial`、`opponents`、`patches` |
+| `GET /api/report?team=79&map=lotus` | `scope`、`n`、`series`、`games`、`rounds`、`peers`、`kpis`、`players`、`team_profile`、`economy`、`operators`、`intelligence`、`openings`、`skills`、`spatial`、`opponents`、`patches` |
+| `GET /api/report?team=79&map=lotus&mode=profiles` | `scope`、`n`、`rounds`、`players`（仅含身份、出场、角色、回合键与画像）、`team_profile` |
 | `GET /api/report?team=79&map=lotus&side=attacker&patch=10.06&mode=spatial&window=early&hero=neon&ability=fast-lane` | 单独的空间结果，含事件、可定位数、分区、重复释放、技能明细、样本及位置质量 |
 | `GET /api/replay?rid=…` | 用报告返回的 rid 取单回合，含双方选手、按时间排序事件、时间片。角色切换会改变主队视角 |
 
@@ -52,7 +55,7 @@
 | 战术 | 开局角色 | 高频开局序列 | 小组模式 | 攻守序列共现 | 模式相似度 |
 | 适应性 | 近期习惯变化 | 前后半场差异 | 搭档变化 | 对手条件下的变化 | 相对基准的漂移 |
 
-这张矩阵列出研究方向。1.0 的具体实现以上方模块表为准。暂未建模视野、协同覆盖、连续移动、首次伤害后响应、战术意图、真实落点和全赛区排名。即使同一行为在多场比赛中重复，也需要查看相反样本和可比对照。
+这张矩阵列出研究方向。1.1 的具体实现以上方模块表为准。暂未建模视野、协同覆盖、连续移动、首次伤害后响应、战术意图、真实落点和全赛区排名。即使同一行为在多场比赛中重复，也需要查看相反样本和可比对照。
 
 ## 协作和验收
 

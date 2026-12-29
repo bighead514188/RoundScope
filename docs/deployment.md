@@ -1,5 +1,13 @@
 # RoundScope 私有部署
 
+## macOS 本机运行
+
+1. 在「苹果菜单 → 关于本机」查看芯片。从 [GitHub Releases](https://github.com/bighead514188/RoundScope/releases) 下载以 `-macOS-arm64.zip`（Apple 芯片）或 `-macOS-x86_64.zip`（Intel）结尾的文件。两种架构均在 macOS 15 上测试。完整解压到可写目录，保留文件的相对位置。
+2. 已有兼容快照时，将 `arena.duckdb` 放在 `Start.command` 旁边，双击 `Start.command`。若需首次准备数据，仅限已获授权的团队和评审阅读 [GRID 数据许可](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) 后双击 `Prepare.command`，按提示确认下载并构建。后续使用 `Start.command`。
+3. 程序在本机浏览器中打开。使用期间保持终端开启，按 Ctrl+C 停止服务。切换版本前先停止旧版。
+
+Mac 版未使用 Apple Developer ID 签名或公证。可在下载目录运行 `shasum -a 256 文件名.zip`，将结果与同一版本的 `SHA256SUMS-macOS.txt` 核对。若首次打开被系统拦截，确认来源可信后可在「系统设置 → 隐私与安全性」中选择「仍要打开」。
+
 ## Windows 本机运行
 
 **已有完整快照**。在本机项目目录双击 `build/RoundScope.exe`，保持同目录的 `arena.duckdb` 不变。程序只读加载比赛，启动后自动打开浏览器。再次双击会尝试复用已有本地服务。无需另装 Python。需要命令行时使用 `.\build\RoundScope.exe --no-browser --port 8766`。本地构建没有代码签名。

@@ -6,6 +6,7 @@ import {zoomable,plot} from './radar.js'
 import {reviewMarkup,activate,playAction,stop,snapshotPlan} from './replay.js'
 import {glyph} from './board-icons.js'
 import {profiles,revealPlayer,profileAxis} from './profiles.js'
+import {comparison,comparisonTeams,comparisonPlayers} from './profile-compare.js'
 
 const tabs={overview:'战术总览',map:'技能地图',profiles:english?'Profiles':'能力画像',users:'选手与经济',brain:'战术模式',chart:'对照分析',replay:'回合档案'}
 const mapDefaults={hero:'',caster:'',ability:'',window:'opening',layer:'utility',at:'0',view:'heat'}
@@ -48,6 +49,12 @@ function stateUrl(){
     else if(s.player)q.set('player',s.player)
     if(s.face==='radar')q.set('face','radar')
     if(s.axis!=='kpr')q.set('axis',s.axis)
+    if(s.compare){
+      q.set('compare','1')
+      if(s.compareTeam)q.set('compareTeam',s.compareTeam)
+      if(s.subject==='player'&&s.comparePlayer)q.set('comparePlayer',s.comparePlayer)
+      if(s.face==='radar'&&s.overlay)q.set('overlay','1')
+    }
   }
   return location.pathname+(q.size?'?'+q:'')
 }
@@ -59,6 +66,10 @@ function restore(){
   s.face=s.page==='profiles'&&query.get('face')==='radar'?'radar':'card'
   s.subject=s.page==='profiles'&&query.get('subject')==='team'?'team':'player'
   s.axis=profileAxis(s.page==='profiles'?query.get('axis'):null)
+  s.compare=s.page==='profiles'&&query.get('compare')==='1'
+  s.compareTeam=s.compare?query.get('compareTeam')||'':''
+  s.comparePlayer=s.compare?query.get('comparePlayer')||'':''
+  s.overlay=s.compare&&s.face==='radar'&&query.get('overlay')==='1'
   if(!currentTeam())s.team=s.cat.teams[0].id
   if(!currentMap())s.map=currentTeam().maps[0].id
   if(!['','defender','attacker'].includes(s.side))s.side=''
@@ -111,11 +122,19 @@ function content(){
   registry.length=0;header()
   const d=s.report
   rowsById=new Map([...d.rounds,...d.peers].map(r=>[r.rid,r]))
-  if(s.page==='profiles'&&d.n&&!d.players.some(p=>p.id===s.player)){
-    s.player=d.players[0]?.id||''
+  const comparing=s.page==='profiles'&&s.compare
+  if(s.page==='profiles'){
+    // Filtering a comparison must not silently substitute a different player.
+    if(!s.player||(!comparing&&d.n&&!d.players.some(p=>p.id===s.player))){
+      s.player=d.players.find(p=>!comparing||p.id!==s.comparePlayer)?.id||d.players[0]?.id||''
+    }
+    if(comparing&&s.other?.n){
+      if(!s.comparePlayer||s.comparePlayer===s.player)s.comparePlayer=comparisonPlayers(s)[0]?.id||''
+      for(const row of s.other.rounds)rowsById.set(row.rid,row)
+    }
     history.replaceState(null,'',stateUrl())
   }
-  $('workspace').innerHTML=d.n?({overview,map:mapView,profiles,users:roster,brain:tactics,chart:compare,replay:archive}[s.page])(s,d)
+  $('workspace').innerHTML=comparing?comparison(s,d):d.n?({overview,map:mapView,profiles,users:roster,brain:tactics,chart:compare,replay:archive}[s.page])(s,d)
     :`<div class="box zero">${icon('filter',32)}<h2>当前条件没有匹配回合</h2><p>试试移除版本、对手或装备限制。</p>${btn('reset','清除筛选','btn solid')}</div>`
   if($('main-map')){zoomable($('main-map'));paint()}
   if(s.page==='profiles')revealPlayer()
@@ -123,11 +142,21 @@ function content(){
 window.addEventListener('resize',()=>{if(s.page==='profiles')revealPlayer()})
 async function load(push=true,mapOnly=false){
   const id=++request
+  const comparing=s.page==='profiles'&&s.compare
+  if(comparing){
+    const teams=comparisonTeams(s)
+    if(!teams.some(team=>team.id===s.compareTeam)){
+      s.compareTeam=s.subject==='player'?s.team:teams[0]?.id||''
+      s.comparePlayer=''
+    }
+  }
   if(push)history.pushState(archiveState(),'',stateUrl())
   // A partial response may only enrich a completed report with exactly the same cohort.
   const prior=s.report
-  const partial=mapOnly&&prior&&['team','map','side',...Object.keys(advanced)].every(k=>(prior.scope[k]??'')===s[k])
+  const sameScope=prior&&['team','map','side',...Object.keys(advanced)].every(k=>(prior.scope[k]??'')===s[k])
+  const partial=mapOnly&&sameScope
   const workspace=$('workspace')
+  const choice=comparing&&document.activeElement?.dataset.choice
   workspace.setAttribute('aria-busy','true')
   workspace.inert=true
   $('print').replaceChildren()
@@ -135,9 +164,16 @@ async function load(push=true,mapOnly=false){
   s.report=null
   header()
   try{
-    const data=await api('report',{...params(),mode:partial?'spatial':'full'})
+    // Fetch the two sides under the same request id. Local view changes need no new report.
+    const remote=comparing&&s.compareTeam&&s.compareTeam!==s.team
+    const reuseOther=remote&&sameScope&&s.other?.scope.team===s.compareTeam
+    const [data,other]=await Promise.all([
+      s.page==='profiles'&&sameScope?prior:api('report',{...params(),mode:partial?'spatial':'full'}),
+      reuseOther?s.other:remote?api('report',{...params(),team:s.compareTeam,mode:'profiles'}).catch(()=>null):null
+    ])
     if(id!==request)return
     s.report=partial?{...prior,spatial:data}:data
+    s.other=remote?other:comparing&&s.compareTeam===s.team?s.report:null
     content()
   }catch(e){
     if(id!==request)return
@@ -145,7 +181,10 @@ async function load(push=true,mapOnly=false){
     header()
     workspace.innerHTML=`<div class="zero box"><p>${safe(e.message)}</p>${btn('retry','重新载入','btn')}</div>`
   }finally{
-    if(id===request){workspace.inert=false;workspace.removeAttribute('aria-busy')}
+    if(id===request){
+      workspace.inert=false;workspace.removeAttribute('aria-busy')
+      if(choice&&document.activeElement===document.body)document.querySelector(`[data-choice="${choice}"]`)?.focus({preventScroll:true})
+    }
   }
 }
 function modal(name,body,cls='',back=false){
@@ -269,6 +308,7 @@ function briefing(){
 window.addEventListener('beforeprint',()=>{$('print').innerHTML=briefMarkup()})
 window.addEventListener('afterprint',()=>$('print').replaceChildren())
 function changePage(k){
+  if(k!=='profiles')s.compare=false
   s.page=k
   if(k==='replay'){archiveMode='';archiveQ=''}
   if(!['map','overview'].includes(k)||s.layer==='op'&&k!=='map')resetMap()
@@ -319,14 +359,30 @@ document.addEventListener('click',async ev=>{
     case 'profile':{
       dialog.close()
       s.player=v;s.subject='player';s.face='card';changePage('profiles');break}
-    case 'pickPlayer':case 'profileView':case 'profileSubject':case 'profileAxis':{
+    case 'profileCompare':
+      s.compare=!s.compare
+      s.face='card';s.overlay=false
+      if(!s.compare){s.compareTeam='';s.comparePlayer=''}
+      await load()
+      document.querySelector('[data-act=profileCompare]')?.focus({preventScroll:true})
+      break
+    case 'pickPlayer':case 'profileView':case 'profileSubject':case 'profileAxis':case 'radarLayout':{
       if(act==='pickPlayer'){s.player=v;s.subject='player'}
       if(act==='profileView')s.face=v
-      if(act==='profileSubject')s.subject=v
+      if(act==='radarLayout')s.overlay=v==='overlay'
+      if(act==='profileSubject'&&s.subject!==v){
+        s.subject=v
+        if(s.compare){
+          s.face='card';s.overlay=false
+          await load(false)
+          document.querySelector('[data-act=profileSubject][aria-pressed=true]')?.focus({preventScroll:true})
+          break
+        }
+      }
       if(act==='profileAxis')s.axis=s.axis===v?'none':v
       history.replaceState(null,'',stateUrl())
       content()
-      const active=act==='profileAxis'?document.querySelector(`.axis-toggle[data-v="${v}"]`)
+      const active=act==='profileAxis'?document.querySelector(`[data-act=profileAxis][data-v="${v}"]`)
         :document.querySelector(`[data-act="${act}"][aria-pressed="true"]`)
       active?.focus({preventScroll:true})
       if(act==='profileAxis')active?.parentElement.scrollIntoView({block:'nearest'})
@@ -360,11 +416,33 @@ document.addEventListener('click',async ev=>{
   }
 })
 document.addEventListener('change',ev=>{
-  const k=ev.target.dataset.choice, v=ev.target.value
+  const choice=ev.target.dataset.choice,v=ev.target.value
+  const k=choice==='leftTeam'?'team':choice
   if(!k||dialog.open||ev.target.closest('[inert]'))return
   if(k==='result'){archiveMode=v;rememberArchive();content();return}
+  if(k==='leftPlayer'||k==='comparePlayer'){
+    if(k==='leftPlayer'){
+      if(v===s.comparePlayer)s.comparePlayer=s.team===s.compareTeam?s.player:''
+      s.player=v
+    }else s.comparePlayer=v
+    content()
+    document.querySelector(`[data-choice="${k}"]`)?.focus({preventScroll:true})
+    return
+  }
+  if(k==='compareTeam'){
+    s.compareTeam=v;s.comparePlayer=''
+    load(false)
+    return
+  }
   if(k==='team'||k==='map'){
-    if(k==='team')s.player=''
+    if(k==='team'){
+      if(s.compare&&s.subject==='team'&&v===s.compareTeam){
+        s.compareTeam=s.team
+        const previous=s.player
+        s.player=s.comparePlayer
+        s.comparePlayer=previous
+      }else s.player=''
+    }
     s[k]=v
     if(!currentMap())s.map=currentTeam().maps[0].id
     Object.assign(s,advanced,mapDefaults);archiveMode=archiveQ='';load()

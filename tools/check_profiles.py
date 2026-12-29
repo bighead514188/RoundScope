@@ -126,6 +126,105 @@ def check_profile(page, profile, subject):
     assert card.is_visible() and "face" not in query(page.url)
 
 
+def side_by_side(items):
+    left, right = [item.bounding_box() for item in items.all()]
+    assert left["x"] + left["width"] <= right["x"] and abs(left["y"] - right["y"]) < 2, (left, right)
+
+
+def paired_scores(left, right):
+    return [score(item["score"]) for pair in zip(left, right, strict=True) for item in pair]
+
+
+def check_values(page, left, right):
+    ready(page)
+    axes = page.locator(".compare-axis")
+    assert page.locator(".compare-overall b").all_text_contents() == [score(p["overall"]) for p in (left, right)]
+    assert axes.count() == 6
+    assert axes.locator("strong").all_text_contents() == paired_scores(left["metrics"], right["metrics"])
+    side_by_side(axes.first.locator("strong"))
+
+
+def check_radars(page, left, right):
+    page.locator("[data-act=profileView][data-v=radar]").click()
+    charts = page.locator(".compare-radars svg")
+    side_by_side(charts)
+    split = charts.locator(".axis-score").all_text_contents()
+    page.locator("[data-act=radarLayout][data-v=overlay]").click()
+    assert charts.count() == 1 and query(page.url)["overlay"] == "1"
+    page.reload()
+    ready(page)
+    assert charts.count() == 1
+    assert charts.locator(".axis-score").all_text_contents() == split
+    for series, profile in zip(charts.locator(".radar-series").all(), (left, right), strict=True):
+        scores = [score(m["score"]) for m in profile["metrics"]]
+        assert series.locator(".axis-score").all_text_contents() == scores
+        assert series.locator("polygon").count() == int("—" not in scores)
+    page.locator("[data-act=radarLayout][data-v=split]").click()
+    side_by_side(charts)
+
+
+def check_comparison(page, data):
+    compare = page.locator("[data-act=profileCompare]")
+    compare.click()
+    ready(page)
+    state = query(page.url)
+    assert state["compare"] == "1" and state["compareTeam"] == data["scope"]["team"]
+    assert state["player"] != state["comparePlayer"]
+    lineup = {p["id"]: p["profile"] for p in data["players"]}
+    selection = next(pid for pid in lineup if pid not in (state["player"], state["comparePlayer"]))
+    page.locator("[data-choice=leftPlayer]").select_option(selection)
+    left = lineup[selection]
+    check_values(page, left, lineup[state["comparePlayer"]])
+
+    # An actual opponent always played the same map, even on a one-round snapshot.
+    opponent = page.locator("[data-choice=against] option").nth(1).get_attribute("value")
+    team = page.locator("[data-choice=compareTeam]")
+    with page.expect_response(lambda r: query(r.url).get("mode") == "profiles") as response:
+        team.select_option(opponent)
+    ready(page)
+    peer = response.value.json()
+    assert peer["scope"]["team"] == opponent and peer["scope"]["map"] == data["scope"]["map"]
+    player = next(p for p in reversed(peer["players"]) if p["id"] != selection)
+    page.locator("[data-choice=comparePlayer]").select_option(player["id"])
+    right = player["profile"]
+    check_values(page, left, right)
+    kills = page.locator(".compare-axis[data-v=kpr]")
+    if kills.get_attribute("aria-expanded") == "true":
+        kills.click()
+    kills.press("Enter")
+    assert kills.evaluate("el => el === document.activeElement"), "Focus lost on expanding a rating"
+    details = page.locator(".compare-detail")
+    assert details.count() == 3
+    metric = right["metrics"][0]
+    expected = paired_scores(left["metrics"][0]["details"], metric["details"])
+    assert details.locator("strong").all_text_contents() == expected
+    check_evidence(page, details.first.locator(".compare-value").nth(1), metric["hit_rids"], metric["rids"])
+    check_radars(page, left, right)
+    assert query(page.url)["comparePlayer"] == player["id"]
+    page.locator("[data-act=profileSubject][data-v=team]").click()
+    ready(page)
+    assert team.input_value() == opponent
+    check_values(page, data["team_profile"], peer["team_profile"])
+    check_radars(page, data["team_profile"], peer["team_profile"])
+    page.locator("[data-act=profileView][data-v=card]").click()
+    # Only the right side has rounds against the team on the left.
+    primary = data["scope"]["team"]
+    with page.expect_response(lambda r: query(r.url).get("mode") == "profiles") as filtered:
+        page.goto(page.url + "&against=" + primary)
+    ready(page)
+    assert page.locator(".comparison .empty").is_visible()
+    rounds = [r["rid"] for r in filtered.value.json()["rounds"]]
+    check_evidence(page, page.locator(".series-b .more"), rounds)
+    page.locator(".comparison [data-act=reset]").click()
+    check_values(page, data["team_profile"], peer["team_profile"])
+    page.locator("[data-choice=leftTeam]").select_option(opponent)
+    check_values(page, peer["team_profile"], data["team_profile"])
+    page.locator("[data-choice=leftTeam]").select_option(primary)
+    check_values(page, data["team_profile"], peer["team_profile"])
+    compare.click()
+    assert "compare" not in query(page.url)
+
+
 def exercise(page, root, english):
     problems = []
     page.on("pageerror", lambda error: problems.append(str(error)))
@@ -157,6 +256,7 @@ def exercise(page, root, english):
     picks.first.click()
     check_portrait(page, data, english, players[0])
     assert query(page.url).get("subject", "player") == "player"
+    check_comparison(page, data)
     picks.nth(index).click()
     side = data["rounds"][0]["side"]
     with page.expect_response("**/api/report?*") as filtered:
@@ -189,5 +289,5 @@ if __name__ == "__main__":
             with browser.new_context(viewport={"width": width, "height": 844}, locale=locale) as context:
                 context.set_default_timeout(8000)
                 exercise(context.new_page(), f"http://127.0.0.1:{args.port}", locale == "en-US")
-                print(f"PASS {width}px {locale} · player and team cards, radar, details, evidence and URL state")
+                print(f"PASS {width}px {locale} · player and team profiles, comparisons, radars, evidence and URL state")
         browser.close()

@@ -3,6 +3,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 from concurrent.futures import ThreadPoolExecutor
 
 import orjson
@@ -68,6 +69,53 @@ class ReportTests(TestCase):
                       dict(wrong_key="y"), dict(ability="smoke"), dict(window="bad")):
             with self.assertRaises(ValueError):
                 self.scout.report(query)
+
+    def test_profiles_match_full_report_for_both_teams_and_filters(self):
+        fields = ("id", "name", "n", "agents", "rids", "profile")
+        queries = [
+            {},
+            dict(team="0", map="test", side="defender", weapon="ghost", series="1", against="1"),
+            dict(team="1", side="attacker", window="late", hero="a0", ability="smoke"),
+        ]
+        for query in queries:
+            with self.subTest(query=query):
+                full = self.scout.report(query)
+                comparison = self.scout.report(dict(query, mode="profiles"))
+                self.assertEqual(comparison["n"], 1)
+                self.assertEqual(len(comparison["players"]), 5)
+                expected = {k: full[k] for k in ("scope", "n", "rounds", "team_profile")}
+                expected["players"] = [{k: p[k] for k in fields} for p in full["players"]]
+                self.assertEqual(comparison, expected)
+                self.assertTrue(orjson.dumps(comparison))
+                rid = comparison["rounds"][0]["rid"]
+                self.assertEqual(self.scout.replay(rid)["round"], comparison["rounds"][0])
+                self.assertTrue(all(p["rids"] == [rid] for p in comparison["players"]))
+
+    def test_profiles_skip_unrelated_work_and_keep_full_cache_separate(self):
+        with (patch("scout.service.spatial", side_effect=AssertionError),
+              patch("scout.service.analyze", side_effect=AssertionError),
+              patch("scout.service.spacing", side_effect=AssertionError)):
+            selected = self.scout.report(dict(team="0", mode="profiles"))
+            local = self.scout.report(dict(team="0", mode="profiles", layer="op", at="5", caster="p01"))
+            self.assertEqual(selected, local)
+        full = self.scout.report(dict(team="0"))
+        self.assertIn("intelligence", full)
+        self.assertIn("weapons", full["players"][0])
+        self.assertEqual(selected["team_profile"], full["team_profile"])
+
+    def test_profiles_empty_scope_and_validation(self):
+        for query in (dict(team="1", weapon="ghost"), dict(team="0", side="attacker"),
+                      dict(team="0", map="absent"), dict(team="0", against="0")):
+            with self.subTest(query=query):
+                full = self.scout.report(query)
+                comparison = self.scout.report(dict(query, mode="profiles"))
+                self.assertEqual(comparison, dict(scope=full["scope"], n=0, rounds=[],
+                                                  players=[], team_profile=None))
+                self.assertEqual(comparison, {k: full[k] for k in comparison})
+        for query in (dict(team="absent"), dict(player="p01"), dict(ability="smoke"),
+                      dict(layer="bad"), dict(window="bad"), dict(at="3")):
+            with self.assertRaises(ValueError):
+                self.scout.report(dict(query, mode="profiles"))
 
     def test_concurrent_reports_keep_perspective(self):
         def work(i):

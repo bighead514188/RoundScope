@@ -2,9 +2,9 @@ import {english,zh} from './lexicon.js'
 import {avatar,btn,empty,fixed,icon,num,pct,safe,side} from './ui.js'
 import {evidence} from './views.js'
 
-const t=(cn,en)=>english?en:cn
+export const t=(cn,en)=>english?en:cn
 // The service owns the samples, ratings and composite scores.
-const axes={
+export const axes={
   kpr:     [t('击杀','KIL'),t('击杀','Kills'),'cross'],
   adr:     [t('伤害','DMG'),t('伤害','Damage'),'bolt'],
   opening: [t('首杀','FK'),t('首杀','Opening kills'),'target'],
@@ -13,7 +13,7 @@ const axes={
   trade:   [t('补枪','TRD'),t('补枪','Trades'),'link']
 }
 export const profileAxis=key=>key==='none'||Object.hasOwn(axes,key)?key:'kpr'
-function detailLabels(team){
+export function detailLabels(team){
   const threshold=(n,cn,en)=>t(`${n}+ ${cn}回合率`,`${n}+ ${en} rounds`)
   return {
     kpr:t('回合均击杀','Kills per round'),
@@ -38,8 +38,8 @@ function detailLabels(team){
     trade_win:t('补枪且获胜回合率','Trade and win')
   }
 }
-const rounds=n=>t(`${n} 回合`,`${n} round${n===1?'':'s'}`)
-const toggle=(act,v,on,body)=>`<button type="button" class="${on?'active':''}" data-act="${act}"
+export const rounds=n=>t(`${n} 回合`,`${n} round${n===1?'':'s'}`)
+export const toggle=(act,v,on,body)=>`<button type="button" class="${on?'active':''}" data-act="${act}"
   data-v="${safe(v)}" aria-pressed="${on}">${body}</button>`
 
 function lineup(players,selected){
@@ -135,32 +135,52 @@ function profileCard(p,team,composition){
   </svg>`
 }
 
-function profileRadar(p){
-  const {metrics,overall}=p.profile
+// All profile views use exactly the same 0–99 scale and axis order.
+export function radarGraph(entries){
   const at=(i,r)=>{
     const a=i*Math.PI/3
     return [200+r*Math.sin(a),183-r*Math.cos(a)]
   }
+  const metrics=entries[0].person.profile.metrics
   const ring=r=>metrics.map((_,i)=>at(i,r)).join(' ')
-  const points=metrics.map((m,i)=>m.score==null?null:at(i,134*m.score/99))
-  // Never close a polygon through a missing value, which would imply a zero.
-  return `<div class="profile-chart">
-    <div><b>${safe(p.name)}</b> · ${t('综合','OVR')} ${num(overall)}</div>
-    <svg viewBox="0 0 400 370" role="img" aria-label="${t('六项评分雷达图','Six rating axes')}">
-      <g stroke="#456171" fill="none">
-        ${[1,.75,.5,.25].map(r=>`<polygon points="${ring(134*r)}"/>`).join('')}
-        ${metrics.map((_,i)=>`<path d="M200 183L${at(i,134)}"/>`).join('')}
-      </g>
-      <polygon points="${ring(134*50/99)}" fill="none" stroke="#ffcf82" stroke-dasharray="5 4" stroke-width="2"/>
-      ${points.every(Boolean)?`<polygon points="${points.join(' ')}" fill="#55efc4" fill-opacity=".21" stroke="#55efc4" stroke-width="2.5" stroke-linejoin="round"/>`:''}
-      ${metrics.map((m,i)=>{
-        const [x,y]=at(i,i%3?177:157)
+  const describe=({person})=>person.name+' · '+person.profile.metrics.map(m=>axes[m.key][1]+' '+num(m.score)).join(' · ')
+  const series=({person,slot})=>{
+    const data=person.profile.metrics
+    const points=data.map((m,i)=>m.score==null?null:at(i,134*m.score/99))
+    const right=slot==='b'
+    const offset=entries.length===1?0:right?17:-17
+    // Missing values must not close a polygon, but the other series remains independent.
+    return `<g class="radar-series series-${slot}">
+      ${points.every(Boolean)?`<polygon points="${points.join(' ')}" fill="currentColor" fill-opacity=".16"
+        stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" ${right&&entries.length>1?'stroke-dasharray="7 4"':''}/>`:''}
+      ${data.map((m,i)=>{
+        const [x,y]=at(i,i%3?177:162)
         const dot=points[i]
-        return `${dot?`<circle cx="${dot[0]}" cy="${dot[1]}" r="4" stroke="#17242c" fill="#72ffdb"/>`:''}
-          <text x="${x}" y="${y-6}" font-size="15" fill="#dde9f2">${axes[m.key][0]}</text>
-          <text x="${x}" y="${y+16}" class="axis-score">${num(m.score)}</text>`
+        const mark=!dot?'':right
+          ?`<path d="M${dot}m0 -5 5 5-5 5-5-5Z" fill="currentColor" stroke="#102331"/>`
+          :`<circle cx="${dot[0]}" cy="${dot[1]}" r="4" stroke="#102331" fill="currentColor"/>`
+        return mark+`<text x="${x+offset}" y="${y+20}" class="axis-score">${num(m.score)}</text>`
       }).join('')}
-    </svg>
+    </g>`
+  }
+  return `<svg viewBox="0 -12 400 394" role="img" aria-label="${safe(entries.map(describe).join(' / '))}">
+    <g stroke="#456171" fill="none">
+      ${[1,.75,.5,.25].map(r=>`<polygon points="${ring(134*r)}"/>`).join('')}
+      ${metrics.map((_,i)=>`<path d="M200 183L${at(i,134)}"/>`).join('')}
+    </g>
+    <polygon points="${ring(134*50/99)}" fill="none" stroke="#ffcf82" stroke-dasharray="5 4" stroke-width="2"/>
+    ${metrics.map((m,i)=>{
+      const [x,y]=at(i,i%3?177:162)
+      return `<text class="axis-label" x="${x}" y="${y-6}" font-size="15" fill="#dde9f2">${axes[m.key][0]}</text>`
+    }).join('')}
+    ${entries.map(series).join('')}
+  </svg>`
+}
+
+function profileRadar(p){
+  return `<div class="profile-chart">
+    <div><b>${safe(p.name)}</b> · ${t('综合','OVR')} ${num(p.profile.overall)}</div>
+    ${radarGraph([{person:p,slot:'a'}])}
     <small>${t('虚线为 50 分，外圈为 99 分','Dashed line at 50 · Outer ring at 99')}</small>
   </div>`
 }
@@ -170,18 +190,26 @@ function scoreBar(score){
     <strong>${num(score)}</strong>`
 }
 
-function detailRow(detail,axis,p,label,team){
+export function detailInfo(detail,axis,p,label,team){
   const {key,value,total,n,score,reference_n}=detail
   const raw=`${num(total)} / ${num(n)}`
   const tip=`${label} · ${raw} · ${t('参照组数','References')} ${num(reference_n)}`
   const average=key==='kpr'||key==='apr'||(team&&key==='survival')
   const result=average?fixed(value,2):key==='adr'?fixed(value):pct(value)
   // Only evidence lists identical to the parent are omitted from /api/report.
-  return evidence(p.name+' · '+label,detail.hit_rids??axis.hit_rids,
+  const link=(html,cls)=>evidence(p.name+' · '+label,detail.hit_rids??axis.hit_rids,html,cls,
+    [[t('有效回合','Eligible rounds'),detail.rids??axis.rids]],tip)
+  return {raw,result,link}
+}
+
+function detailRow(detail,axis,p,label,team){
+  const {raw,result,link}=detailInfo(detail,axis,p,label,team)
+  const {score,n}=detail
+  return link(
     `<span><b>${label}</b><small>${raw}</small></span>
      <span class="profile-value">${result}</span>
      ${scoreBar(score)}${n?icon('next',14):''}`,
-    'profile-detail',[[t('有效回合','Eligible rounds'),detail.rids??axis.rids]],tip)
+    'profile-detail')
 }
 
 function breakdown(p,team,axis){
@@ -215,6 +243,25 @@ function breakdown(p,team,axis){
     </div></section>`
 }
 
+export function profileHeading(s,d){
+  const team=s.subject==='team'
+  return `<div class="heading profile-heading">
+      <div class="seg subject-picker">
+        ${toggle('profileSubject','player',!team,icon('profiles',17)+t('选手画像','Player'))}
+        ${toggle('profileSubject','team',team,icon('users',17)+t('战队画像','Team'))}
+      </div>
+      <p>${s.compare?t('双方共用筛选','Shared filters'):safe(d.rounds[0].team_name)} · ${safe(zh(s.map))} · ${side(s.side)}
+        ${s.compare?'':` · ${d.rounds.at(-1).live_start.slice(0,10)} – ${d.rounds[0].live_start.slice(0,10)}`}</p>
+      <button class="btn compare-mode" data-act="profileCompare" aria-pressed="${s.compare}">
+        ${icon(s.compare?'close':'chart',16)}${s.compare?t('退出对比','Exit comparison'):t('对比','Compare')}
+      </button>
+      <div class="seg face-picker">
+        ${toggle('profileView','card',s.face==='card',s.compare?icon('pulse',17)+t('数值','Stats'):icon('profiles',17)+t('卡面','Card'))}
+        ${toggle('profileView','radar',s.face==='radar',icon('hexagon',17)+t('雷达图','Radar'))}
+      </div>
+    </div>`
+}
+
 export function profiles(s,d){
   const team=s.subject==='team'
   const name=d.rounds[0].team_name
@@ -224,17 +271,7 @@ export function profiles(s,d){
   const more=team?evidence(t('常用阵容','Top lineup'),composition.rids,
     t('常用阵容','Top lineup')+icon('next',14),'more',composition.key.split('+').map(zh).join(' · '))
     :btn('player',t('英雄与武器','Agents & weapons')+icon('next',14),'more',p.id)
-  return `<div class="heading profile-heading">
-      <div class="seg subject-picker">
-        ${toggle('profileSubject','player',!team,icon('profiles',17)+t('选手画像','Player'))}
-        ${toggle('profileSubject','team',team,icon('users',17)+t('战队画像','Team'))}
-      </div>
-      <p>${safe(name)} · ${safe(zh(s.map))} · ${side(s.side)} · ${d.rounds.at(-1).live_start.slice(0,10)} – ${d.rounds[0].live_start.slice(0,10)}</p>
-      <div class="seg face-picker">
-        ${toggle('profileView','card',s.face==='card',icon('profiles',17)+t('卡面','Card'))}
-        ${toggle('profileView','radar',s.face==='radar',icon('hexagon',17)+t('雷达图','Radar'))}
-      </div>
-    </div>
+  return `${profileHeading(s,d)}
     <div class="profiles">
       ${lineup(d.players,p)}
       <section class="profile-stage" aria-live="polite">

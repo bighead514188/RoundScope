@@ -28,7 +28,7 @@ def launcher(root, version, arch):
         path = root / name
         if path.is_symlink() or not path.is_file() or not os.access(path, os.X_OK):
             raise ValueError(f"Expected an executable file in {archive}: {name}")
-    return root / names[0]
+    return root / "RoundScope/Start.command"
 
 
 def snapshot(root):
@@ -113,7 +113,12 @@ def main(version, arch):
             port = probe.getsockname()[1]
         env = dict(os.environ, TEMP=temp, TMP=temp, TMPDIR=temp)
         env.pop("ROUNDSCOPE_PASSWORD", None)
-        cmd = [exe, "--no-browser", "--db", db, "--host", HOST, "--port", str(port)]
+        cmd = [exe, "--no-browser", "--host", HOST, "--port", str(port)]
+        if arch:
+            # Exercise the same script and sibling database lookup as a Finder launch.
+            db.rename(exe.parent / "arena.duckdb")
+        else:
+            cmd.extend(["--db", db])
         process = subprocess.Popen(cmd, cwd=temp, env=env, stdin=subprocess.DEVNULL,
                                    start_new_session=os.name != "nt")
         try:

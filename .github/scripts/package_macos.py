@@ -26,7 +26,7 @@ START = HEADER + """if [ ! -f arena.duckdb ]; then
     exit 1
 fi
 echo '请保持终端窗口打开。按 Control+C 停止服务。'
-exec ./RoundScope --browser
+exec ./RoundScope --browser "$@"
 """
 PREPARE = HEADER + """if [ -f arena.duckdb ]; then
     exec ./Start.command
@@ -62,8 +62,6 @@ GUIDE = """RoundScope {version} · macOS {arch}
 
 
 def build(arch):
-    from PyInstaller.archive.readers import CArchiveReader
-
     OUT.mkdir(exist_ok=True)
     args = [sys.executable, "-m", "PyInstaller", "--onefile", "--console", "--noconfirm",
             "--target-arch", arch, "--name", "RoundScope", "--specpath", "build/spec",
@@ -72,7 +70,8 @@ def build(arch):
             "--collect-data", "tzdata", "--log-level", "WARN"]
     for package in ("matplotlib", "pandas", "numpy", "IPython", "tkinter", "PIL", "playwright"):
         args += ["--exclude-module", package]
-    assets = [p for p in Path("web").rglob("*") if p.suffix in {".woff2", ".js", ".css", ".html", ".svg", ".png"}]
+    assets = [p for p in Path("web").rglob("*")
+              if p.is_file() and p.suffix in {".woff2", ".js", ".css", ".html", ".svg", ".png"}]
     for path in [*assets, Path("scout/maps.json"), *Path("valprep").glob("*.sql"), *Path("docs").glob("*-OFL.txt")]:
         args += ["--add-data", f"{path.absolute()}:{path.parent}"]
     # Historical launchers refer to the Windows helper in their error message.
@@ -80,6 +79,11 @@ def build(arch):
     entry.write_text(Path("desktop.py").read_text(encoding="utf-8").replace("Prepare.cmd", "Prepare.command"),
                      encoding="utf-8")
     subprocess.run([*args, entry], check=True)
+
+
+def verify_binary(arch):
+    from PyInstaller.archive.readers import CArchiveReader
+
     if subprocess.check_output(["lipo", "-archs", BINARY], text=True).split() != [arch]:
         raise ValueError(f"Expected a thin {arch} Mach-O executable")
     # PyInstaller signs every Mach-O ad hoc when no Developer ID is supplied.
@@ -87,8 +91,9 @@ def build(arch):
     signature = subprocess.check_output(["codesign", "-dv", BINARY], stderr=subprocess.STDOUT, text=True)
     if "Signature=adhoc" not in signature or not BINARY.stat().st_mode & stat.S_IXUSR:
         raise ValueError("Expected an executable with an ad hoc signature")
+    excluded = (".duckdb", ".duckdb.wal", ".parquet", ".zst", ".csv", ".jsonl", ".env", ".key", ".pem", ".pfx")
     for name in CArchiveReader(str(BINARY)).toc:
-        if name.lower().endswith((".duckdb", ".duckdb.wal", ".parquet", ".zst", ".csv", ".jsonl", ".env", ".key", ".pem")):
+        if name.lower().endswith(excluded):
             raise ValueError(f"Unexpected file in executable: {name}")
 
 
@@ -137,4 +142,5 @@ if __name__ == "__main__":
     if sys.platform != "darwin" or platform.machine() != args.arch:
         parser.error(f"Build with native macOS {args.arch} Python")
     build(args.arch)
+    verify_binary(args.arch)
     package(args.version, args.arch)

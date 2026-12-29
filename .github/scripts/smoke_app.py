@@ -1,10 +1,11 @@
-"""Run from the target release checkout. Use only its synthetic test data."""
+"""Smoke-test the Windows executable or extracted macOS release using synthetic data."""
 import argparse
 from contextlib import closing
 from http.client import HTTPConnection
 import json
 import os
 from pathlib import Path
+import signal
 import socket
 import subprocess
 import sys
@@ -12,6 +13,22 @@ from tempfile import TemporaryDirectory
 import time
 
 HOST = "127.0.0.1"
+
+
+def launcher(root, version, arch):
+    if not arch:
+        return Path("build/RoundScope.exe").resolve(strict=True)
+
+    archive = Path("build") / f"RoundScope-{version}-macOS-{arch}.zip"
+    names = ("RoundScope/RoundScope", "RoundScope/Start.command", "RoundScope/Prepare.command")
+    # Test the distributed permissions. Python's ZipFile.extract() drops executable bits.
+    subprocess.run(["/usr/bin/unzip", "-q", archive, *names, "-d", root],
+                   stdin=subprocess.DEVNULL, check=True)
+    for name in names:
+        path = root / name
+        if path.is_symlink() or not path.is_file() or not os.access(path, os.X_OK):
+            raise ValueError(f"Expected an executable file in {archive}: {name}")
+    return root / names[0]
 
 
 def snapshot(root):
@@ -70,34 +87,50 @@ def verify(process, port, version):
             assert get(route) == asset.read_bytes(), route
 
 
-def main(version):
-    exe = Path("build/RoundScope.exe").resolve(strict=True)
-    with socket.socket() as probe:
-        probe.bind((HOST, 0))
-        port = probe.getsockname()[1]
+def stop(process):
+    # The PyInstaller onefile bootloader hosts Waitress in a child process.
+    if process.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], check=True, timeout=15)
+    else:
+        os.killpg(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=15)
+            return
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+    process.wait(timeout=15)
+
+
+def main(version, arch):
     with TemporaryDirectory() as temp:
-        db = snapshot(Path(temp))
+        root = Path(temp)
+        exe = launcher(root, version, arch)
+        db = snapshot(root)
+        with socket.socket() as probe:
+            probe.bind((HOST, 0))
+            port = probe.getsockname()[1]
         env = dict(os.environ, TEMP=temp, TMP=temp, TMPDIR=temp)
         env.pop("ROUNDSCOPE_PASSWORD", None)
         cmd = [exe, "--no-browser", "--db", db, "--host", HOST, "--port", str(port)]
-        process = subprocess.Popen(cmd, cwd=temp, env=env, stdin=subprocess.DEVNULL)
+        process = subprocess.Popen(cmd, cwd=temp, env=env, stdin=subprocess.DEVNULL,
+                                   start_new_session=os.name != "nt")
         try:
-            verify(process, port, version)
+            verify(process, port, version + ".0" if version.count(".") == 1 else version)
         finally:
-            if process.poll() is None:
-                if os.name == "nt":
-                    # PyInstaller onefile hosts the server in a child process.
-                    subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], check=True, timeout=15)
-                else:
-                    process.terminate()
-                process.wait(timeout=15)
+            stop(process)
+        with socket.socket() as probe:
+            probe.settimeout(2)
+            assert probe.connect_ex((HOST, port)) != 0, "RoundScope is still listening"
     print(f"PASS RoundScope {version}: synthetic report, replay and bundled web assets")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", required=True)
-    tag = parser.parse_args().version
+    parser.add_argument("--arch", choices=("arm64", "x86_64"), help="macOS ZIP architecture. Omit for Windows.")
+    args = parser.parse_args()
     if not __debug__:
         parser.error("Run without -O to enable assertions")
-    main(tag + ".0" if tag.count(".") == 1 else tag)
+    main(args.version, args.arch)

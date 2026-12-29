@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from publish_release import publish
+from publish_release import MAC_MANIFEST, publish
 
 
 class PublishTests(unittest.TestCase):
@@ -24,15 +24,24 @@ class PublishTests(unittest.TestCase):
             (self.dist / name).write_bytes(data)
             manifest += f"{sha256(data).hexdigest()}  {name}\r\n"
         (self.dist / "SHA256SUMS.txt").write_bytes(manifest.encode())
+        names.append("SHA256SUMS.txt")
+        mac_manifest = ""
+        for arch in ("arm64", "x86_64"):
+            name = f"RoundScope-{version}-macOS-{arch}.zip"
+            data = name.encode()
+            (self.dist / name).write_bytes(data)
+            names.append(name)
+            mac_manifest += f"{sha256(data).hexdigest()}  {name}\n"
+        (self.dist / MAC_MANIFEST).write_bytes(mac_manifest.encode())
         return [dict(name=name, state="uploaded", digest="sha256:" + sha256((self.dist / name).read_bytes()).hexdigest())
-                for name in [*names, "SHA256SUMS.txt"]]
+                for name in [*names, MAC_MANIFEST]]
 
     def test_backfill_keeps_latest_and_newer_tag_promotes(self):
         for tag, latest in [("1.0", "false"), ("v1.10.0", "true")]:
             with self.subTest(tag=tag):
                 assets = self.assets(tag.removeprefix("v"))
                 self.api.side_effect = [
-                    {"sha": "ok"}, [self.previous], {"id": 2, "assets": []}, *([{}] * 4),
+                    {"sha": "ok"}, [self.previous], {"id": 2, "assets": []}, *([{}] * len(assets)),
                     assets, [self.previous], {"sha": "ok"}, {"html_url": "test"},
                 ]
                 publish(tag, "ok", self.dist)
@@ -43,7 +52,7 @@ class PublishTests(unittest.TestCase):
         draft = dict(tag_name="1.0", draft=True, id=2, body="<!-- RoundScope Windows release ok -->",
                      assets=[assets[0], dict(assets[1], state="starter", id=7)])
         self.api.side_effect = [
-            {"sha": "ok"}, [draft], None, *([{}] * 3), assets, [self.previous], {"sha": "moved"},
+            {"sha": "ok"}, [draft], None, *([{}] * (len(assets) - 1)), assets, [self.previous], {"sha": "moved"},
         ]
         with self.assertRaisesRegex(ValueError, "Tag moved"):
             publish("1.0", "ok", self.dist)
@@ -59,9 +68,45 @@ class PublishTests(unittest.TestCase):
             publish("1.1", "ok", self.dist)
         self.assertTrue(all(len(c.args) == 1 for c in self.api.call_args_list))
 
+    def test_mac_backfill_preserves_existing_files_notes_and_latest(self):
+        assets = self.assets("1.1")
+        release = dict(self.previous, html_url="test", assets=assets[:5])
+        (self.dist / assets[4]["name"]).write_bytes(b"another build")
+        self.api.side_effect = [
+            {"sha": "ok"}, [release], {}, {}, assets, {"sha": "ok"},
+            {"body": "## Windows x64\n\nOriginal\n\n## Changelog\n\nText"}, {},
+        ]
+        publish("1.1", "ok", self.dist, macos_only=True)
+        writes = [c.args for c in self.api.call_args_list if len(c.args) > 1]
+        self.assertEqual([c[1] for c in writes], ["POST", "POST", "PATCH"])
+        self.assertEqual([c[2].name for c in writes[:2]], [assets[5]["name"], MAC_MANIFEST])
+        self.assertIn(assets[4]["digest"][7:], (self.dist / MAC_MANIFEST).read_text())
+        self.assertEqual(writes[-1][2].keys(), {"body"})
+        body = writes[-1][2]["body"]
+        self.assertIn("Original\n\n## macOS", body)
+        self.assertIn("/releases/download/1.1/RoundScope-1.1-macOS-arm64.zip", body)
+        self.assertTrue(body.endswith("## Changelog\n\nText"))
+
+        self.api.reset_mock()
+        self.api.side_effect = [
+            {"sha": "ok"}, [dict(release, assets=assets)], assets, {"sha": "ok"}, {"body": body},
+        ]
+        publish("1.1", "ok", self.dist, macos_only=True)
+        self.assertTrue(all(len(c.args) == 1 for c in self.api.call_args_list))
+
+    def test_mac_backfill_rejects_missing_draft_or_conflicting_release(self):
+        assets = self.assets("1.1")
+        assets[-1]["digest"] = "sha256:" + "0" * 64
+        for releases in ([], [dict(self.previous, draft=True)], [dict(self.previous, immutable=True)],
+                         [dict(self.previous, assets=assets)]):
+            self.api.side_effect = [{"sha": "ok"}, releases]
+            with self.assertRaises(ValueError):
+                publish("1.1", "ok", self.dist, macos_only=True)
+        self.assertTrue(all(len(c.args) == 1 for c in self.api.call_args_list))
+
     def test_wrong_commit_or_invalid_files_stop_publication(self):
         self.api.side_effect = [{"sha": "moved"}, {"sha": "ok"}, {"sha": "ok"}, [],
-                                {"id": 2, "assets": []}, *([{}] * 4), []]
+                                {"id": 2, "assets": []}, *([{}] * 7), []]
         with self.assertRaisesRegex(ValueError, "Tag moved"):
             publish("1.0", "ok", self.dist)
         self.assets("1.0")

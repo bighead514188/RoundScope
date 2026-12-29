@@ -8,6 +8,8 @@ from urllib.request import Request, urlopen
 
 from stamp_version import VERSION
 
+MAC_MANIFEST = "SHA256SUMS-macOS.txt"
+
 
 def number(tag):
     version = tag.removeprefix("v")
@@ -23,6 +25,26 @@ def checksums(folder, version):
     if sorted(manifest.decode("ascii").splitlines()) != sorted(f"{h}  {name}" for name, h in sums.items()):
         raise ValueError("Release files do not match SHA256SUMS.txt")
     sums["SHA256SUMS.txt"] = sha256(manifest).hexdigest()
+    return sums
+
+
+def macos_checksums(folder, version, existing):
+    sums = {}
+    for arch in ("arm64", "x86_64"):
+        name = f"RoundScope-{version}-macOS-{arch}.zip"
+        if name in existing:
+            # Rebuilding may produce different bytes. On a partial backfill keep
+            # the checksum of the already published file, never replace it.
+            asset = existing[name]
+            digest = asset.get("digest") or ""
+            if asset["state"] != "uploaded" or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+                raise ValueError(f"Cannot verify existing asset {name}")
+            sums[name] = digest.removeprefix("sha256:")
+        else:
+            sums[name] = sha256((folder / name).read_bytes()).hexdigest()
+    manifest = "".join(f"{digest}  {name}\n" for name, digest in sums.items()).encode("ascii")
+    (folder / MAC_MANIFEST).write_bytes(manifest)
+    sums[MAC_MANIFEST] = sha256(manifest).hexdigest()
     return sums
 
 
@@ -51,6 +73,17 @@ def releases():
         page += 1
 
 
+def macos_notes(tag, version):
+    url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}/RoundScope-{version}-macOS"
+    return f"""## macOS
+
+在「苹果菜单 → 关于本机」查看芯片，下载 **[Apple 芯片（M 系列）]({url}-arm64.zip)** 或 **[Intel]({url}-x86_64.zip)**。两个版本均在 macOS 15 上测试，内置 Python。
+
+1. 完整解压到可写目录。已有兼容的 `arena.duckdb` 时，将它放在 `Start.command` 旁边，双击 `Start.command` 启动。
+2. 首次准备数据仅限获授权的团队和评审。请先阅读 [GRID 数据许可](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md)，再双击 `Prepare.command`。使用期间保持终端开启，按 `Ctrl+C` 停止。
+3. 可用 `{MAC_MANIFEST}` 校验压缩包。程序未获 Apple 公证。若系统拦截，请先核实来源，再到「系统设置 → 隐私与安全性」选择「仍要打开」。"""
+
+
 def notes(tag, version, marker):
     extra = Path(__file__).resolve().parents[1] / "release-notes" / f"{version}.md"
     summary = extra.read_text(encoding="utf-8").strip() if extra.exists() else ""
@@ -63,6 +96,8 @@ def notes(tag, version, marker):
 - 首次准备数据仅限获授权的参赛团队和评审。阅读 [GRID 数据许可](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) 后运行 `Prepare.cmd`，联网下载并构建本地快照。
 - 发行文件不含比赛数据库和原始事件。程序未进行 Windows 代码签名，可用 `SHA256SUMS.txt` 核对下载文件。
 
+{macos_notes(tag, version)}
+
 {summary}
 
 [版本源码]({root}/tree/{tag}) · [部署指南]({root}/blob/{tag}/docs/deployment.md)
@@ -70,7 +105,7 @@ def notes(tag, version, marker):
 {marker}"""
 
 
-def publish(tag, commit, folder):
+def publish(tag, commit, folder, macos_only=False):
     current = number(tag)
     version = tag.removeprefix("v")
 
@@ -79,14 +114,19 @@ def publish(tag, commit, folder):
             raise ValueError("Tag moved after the build")
 
     verify_tag()
-    sums = checksums(folder, version)
+    sums = {} if macos_only else checksums(folder, version)
     marker = f"<!-- RoundScope Windows release {commit} -->"
     release = next((r for r in releases() if r["tag_name"] == tag), None)
-    if release and not release["draft"]:
+    if macos_only:
+        if not release or release["draft"] or release.get("immutable"):
+            raise ValueError("Mac backfill requires an editable published release")
+    elif release and not release["draft"]:
         print(f"{tag} already published, leaving it unchanged")
         return
-    if release and marker not in (release["body"] or ""):
+    elif release and marker not in (release["body"] or ""):
         raise ValueError("An unrelated draft already exists for this tag")
+    published_files = {a["name"]: a for a in release["assets"]} if macos_only else {}
+    sums.update(macos_checksums(folder, version, published_files))
     if not release:
         release = request("releases", "POST", {
             "tag_name": tag, "target_commitish": commit, "name": f"RoundScope {version}",
@@ -95,21 +135,32 @@ def publish(tag, commit, folder):
 
     route = f"releases/{release['id']}"
     existing = {a["name"]: a for a in release["assets"]}
-    if existing.keys() - sums.keys():
+    if not macos_only and existing.keys() - sums.keys():
         raise ValueError("Unexpected attachments on draft")
     for name, digest in sums.items():
         # A failed upload may leave an empty attachment. Only repair this build's own draft.
         if name in existing:
             if existing[name]["state"] == "uploaded" and existing[name].get("digest") == "sha256:" + digest:
                 continue
+            if macos_only:
+                raise ValueError(f"Refusing to replace published asset {name}")
             request(f"releases/assets/{existing[name]['id']}", "DELETE")
         print(f"Uploading {name} ({digest})", flush=True)
         request(f"{route}/assets?name={name}", "POST", folder / name)
     uploads = request(f"{route}/assets")
-    if {a["name"]: a.get("digest") for a in uploads if a["state"] == "uploaded"} != {
-        name: "sha256:" + digest for name, digest in sums.items()
-    } or len(uploads) != len(sums):
+    remote = {a["name"]: a.get("digest") for a in uploads if a["state"] == "uploaded"}
+    if any(remote.get(name) != "sha256:" + digest for name, digest in sums.items()) or (
+            not macos_only and len(uploads) != len(sums)):
         raise ValueError("Remote release assets do not match the verified build")
+    if macos_only:
+        verify_tag()
+        body = request(route)["body"] or ""
+        if "## macOS" not in body:
+            intro, separator, rest = body.partition("\n## ")
+            body = intro.rstrip() + "\n\n" + macos_notes(tag, version) + "\n" + separator + rest
+            request(route, "PATCH", {"body": body})
+        print(release["html_url"])
+        return
     latest = not any(number(r["tag_name"]) >= current for r in releases()
                      if not r["draft"] and not r["prerelease"] and re.fullmatch("v?" + VERSION, r["tag_name"]))
     verify_tag()
@@ -118,4 +169,5 @@ def publish(tag, commit, folder):
 
 
 if __name__ == "__main__":
-    publish(os.environ["TAG"], os.environ["SOURCE_COMMIT"], Path("dist"))
+    publish(os.environ["TAG"], os.environ["SOURCE_COMMIT"], Path("dist"),
+            macos_only=os.environ.get("MACOS_ONLY") == "true")

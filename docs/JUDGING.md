@@ -39,7 +39,7 @@ The full selection is required for the independent comparisons below. The fallba
 
 ## Methodology and limitations
 
-In the current source build, open [Profiles](http://127.0.0.1:8765/?lang=en&page=profiles) and switch between Card and Radar. The portrait shows the most played agent in the selected sample. Six equally weighted percentile ratings cover kills, damage, first kills, assists, deathless rounds and five-second trades. The reference groups each player by team across the snapshot. Review the actual values and click a metric to check the relevant rounds, especially for small samples.
+Open [Profiles](http://127.0.0.1:8765/?lang=en&page=profiles) and switch between Player and Team. The card shows the most played agent or the most frequent five-agent lineup in the filtered sample. Expand any of the six ratings to see its three measures and select a measure to review the rounds. Each rating averages three percentiles, and overall averages all six ratings. Players are compared with player-team pairs across the snapshot. Teams are compared with other teams and themselves. Both references stay fixed when you change filters.
 
 On the board, preview an ability and rotate directional areas. In a replay, select a cast to see an approximate area or a note on how the ability works. The cross locates the caster. Click the map to try a hypothetical placement. Area guides use PC reference values and can differ across patches. Terrain, hit detection and actual landing points remain unknown.
 

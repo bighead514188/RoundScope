@@ -9,7 +9,7 @@ import duckdb
 
 from .analytics import economy, first_casts, players, splits, summary
 from .intelligence import analyze
-from .player_cards import build_reference, player_profiles
+from .player_cards import build_reference, player_profiles, team_profile
 from .profiles import operators, review_cards
 from .spacing import spacing
 from .setups import setups
@@ -131,6 +131,7 @@ class Scout:
         self.teams = team_catalog(self.universe)
         self.by_team = dict(group_rows(self.universe, "team_id"))
         self._player_reference = build_reference(self.universe)
+        self._team_reference = build_reference(self.universe, team=True)
         self.settings = next(records(self.db, "SELECT * FROM settings"))
         self.settings["op_times"] = [t for t in SLICE_TIMES if t * 1000 % self.settings["step_ms"] == 0]
         self.info = dict(teams=self.teams, maps={m:markers(m) for m in {r["map_name"] for r in self.universe}},
@@ -192,7 +193,8 @@ class Scout:
                     series=len({r["series_id"] for r in rows}),
                     rounds=[brief(r) for r in reversed(rows)],
                     peers=[brief(self.rows[rid]) for rid in sorted(peer_ids)],
-                    kpis=summary(rows), players=roster, intelligence=intel,
+                    kpis=summary(rows), players=roster, team_profile=team_profile(rows, self._team_reference),
+                    intelligence=intel,
                     economy=economy(rows), openings=first_casts(rows), skills=abilities, operators=operators(rows),
                     opponents=splits(rows, "opponent_name"), patches=splits(rows, "patch"))
 

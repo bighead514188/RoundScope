@@ -12,16 +12,16 @@ RoundScope 让教练从队伍习惯直接跳到原回合。支持敌队侦察、
 | --- | --- |
 | 战术总览 | 结合回合胜率、首杀、转化、手枪局和最近比分，选出复查对象 |
 | 技能地图 | 按选手、英雄、技能和时间窗比较准备期与实战释放区域。显示热力图和散点图，点击热点跳转到对应事件。切换冥驹图层看开局持有者、持有变化和分时位置 |
-| [选手画像](http://127.0.0.1:8765/?page=profiles) | 选择出场选手，用卡面或六轴雷达图看击杀、伤害、首杀、助攻、生存与补枪。点击任一指标复查回合 |
+| 能力画像 | 切换[选手画像](http://127.0.0.1:8765/?page=profiles)与[战队画像](http://127.0.0.1:8765/?page=profiles&subject=team)，用卡面或雷达图看六个维度，展开 18 项能力明细并复查回合 |
 | 选手与经济 | 查看选手明细、首杀首死、伤害、助攻、武器、攻防目标、装备对位与阵容表现 |
 | 战术模式 | 复查 5 秒补枪、开局双人施法、同伴间距、重复开局和技能首次释放时间 |
 | 对照分析 | 核对同英雄开局使用率差异、独立对照、未命中回合、上回合结果、近期变化和按系列赛留出的模型误差 |
 | 回合档案 | 逐秒查看双边阵容、位置、血量与事件。按日期、对手和笔记搜索，可收藏并导出简报 |
 | [战术板](http://127.0.0.1:8765/board.html) | 自选地图、英雄、技能与道具。分阶段画路线、记录分工、演示和导出。也可从复盘带入当前切片的可见站位 |
 
-### 选手画像、战术板与复盘
+### 能力画像、战术板与复盘
 
-画像默认展示常用英雄、综合分和六项分数。切换雷达图保留选手与筛选。各项得分来自全库分布，筛选后仍用同一参照。分数用于定位复查方向，样本少时波动较大。详见[六维评分与分母](docs/player-cards.md)。
+选手卡和战队卡分别标注常用角色和常用阵容。击杀、伤害、首杀、助攻、生存、补枪各由三项细分评分组成。选手与战队各自参照全库同类样本，筛选后仍用同一参照。分数用于定位复查方向，样本少时波动较大。详见[六维评分与分母](docs/player-cards.md)。
 
 战术板和复盘默认开启「技能范围」。战术板可预览、放置和转向。复盘中点击技能事件可看示意、尺寸或生效条件。对落点未知的范围技能，点击地图可以自由试放，试放结果不计入比赛数据。详见[技能尺寸与来源](docs/ability-ranges.md)。
 
@@ -59,6 +59,7 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe -m tools.check_snapshot
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe tools/check_profiles.py
 .\.venv\Scripts\python.exe tools/check_ui.py --out build
 .\.venv\Scripts\python.exe tools/check_board.py
 .\.venv\Scripts\python.exe tools/check_ranges.py
@@ -67,7 +68,7 @@ node --test tests/ability-ranges.test.mjs
 .\.venv\Scripts\python.exe tools/package_release.py
 ```
 
-Python 单元测试使用合成数据。技能字典测试使用 Node.js 24，运行工作台无需安装 Node.js。快照检查覆盖所有已选战队与地图。浏览器测试使用本机 Edge、完整赛区快照、默认端口和无密码的本地服务。测试使用临时浏览器上下文。`build` 内的截图、简报仅供本地检查。
+Python 单元测试使用合成数据。技能字典测试使用 Node.js 24，运行工作台无需安装 Node.js。快照检查覆盖所有已选战队与地图。启动无密码的本机服务后，`tools/check_profiles.py` 可使用 Chromium 或 Edge 检查两类画像，支持含常规地图和英雄的合成快照。全赛区浏览器验收使用本机 Edge、完整赛区快照和默认端口。测试使用临时浏览器上下文。`build` 内的截图、简报仅供本地检查。
 
 ## M01 时间切片示例
 

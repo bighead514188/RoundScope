@@ -5,9 +5,9 @@ import {readMark,editor,saveMark} from './notes.js'
 import {zoomable,plot} from './radar.js'
 import {reviewMarkup,activate,playAction,stop,snapshotPlan} from './replay.js'
 import {glyph} from './board-icons.js'
-import {profiles,revealPlayer} from './profiles.js'
+import {profiles,revealPlayer,profileAxis} from './profiles.js'
 
-const tabs={overview:'战术总览',map:'技能地图',profiles:english?'Profiles':'选手画像',users:'选手与经济',brain:'战术模式',chart:'对照分析',replay:'回合档案'}
+const tabs={overview:'战术总览',map:'技能地图',profiles:english?'Profiles':'能力画像',users:'选手与经济',brain:'战术模式',chart:'对照分析',replay:'回合档案'}
 const mapDefaults={hero:'',caster:'',ability:'',window:'opening',layer:'utility',at:'0',view:'heat'}
 const advanced={patch:'',against:'',buy:'',series:'',composition:'',weapon:''}
 const defaults={team:'79',map:'lotus',side:'',page:'overview',...mapDefaults,...advanced}
@@ -44,8 +44,10 @@ function stateUrl(){
   if(english)q.set('lang','en')
   for(const k of Object.keys(defaults))if(s[k]&&s[k]!==defaults[k])q.set(k,s[k])
   if(s.page==='profiles'){
-    if(s.player)q.set('player',s.player)
+    if(s.subject==='team')q.set('subject','team')
+    else if(s.player)q.set('player',s.player)
     if(s.face==='radar')q.set('face','radar')
+    if(s.axis!=='kpr')q.set('axis',s.axis)
   }
   return location.pathname+(q.size?'?'+q:'')
 }
@@ -55,6 +57,8 @@ function restore(){
   if(!Object.hasOwn(tabs,s.page))s.page='overview'
   s.player=s.page==='profiles'?query.get('player')||'':''
   s.face=s.page==='profiles'&&query.get('face')==='radar'?'radar':'card'
+  s.subject=s.page==='profiles'&&query.get('subject')==='team'?'team':'player'
+  s.axis=profileAxis(s.page==='profiles'?query.get('axis'):null)
   if(!currentTeam())s.team=s.cat.teams[0].id
   if(!currentMap())s.map=currentTeam().maps[0].id
   if(!['','defender','attacker'].includes(s.side))s.side=''
@@ -314,14 +318,18 @@ document.addEventListener('click',async ev=>{
     case 'player':modal(english?'Player details':'选手详情',playerInfo(s.report.players.find(p=>p.id===v),s.page!=='profiles'));break
     case 'profile':{
       dialog.close()
-      s.player=v;s.face='card';changePage('profiles');break}
-    case 'pickPlayer':case 'profileView':{
-      if(act==='pickPlayer')s.player=v
-      else s.face=v
+      s.player=v;s.subject='player';s.face='card';changePage('profiles');break}
+    case 'pickPlayer':case 'profileView':case 'profileSubject':case 'profileAxis':{
+      if(act==='pickPlayer'){s.player=v;s.subject='player'}
+      if(act==='profileView')s.face=v
+      if(act==='profileSubject')s.subject=v
+      if(act==='profileAxis')s.axis=s.axis===v?'none':v
       history.replaceState(null,'',stateUrl())
       content()
-      const active=document.querySelector(`[data-act="${act}"][aria-pressed="true"]`)
+      const active=act==='profileAxis'?document.querySelector(`.axis-toggle[data-v="${v}"]`)
+        :document.querySelector(`[data-act="${act}"][aria-pressed="true"]`)
       active?.focus({preventScroll:true})
+      if(act==='profileAxis')active?.parentElement.scrollIntoView({block:'nearest'})
       break}
     case 'evidence':evidenceDialog(registry[+v]);break
     case 'subset':evidenceDialog(evIndex,+v);break

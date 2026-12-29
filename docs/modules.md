@@ -16,7 +16,7 @@
 | M06 适应性与跨队基准 | M02、M05 | 观察同侧输赢后衔接、最近四场变化、同条件跨队基准。`tendencies.py` 控制地图、版本、攻防和英雄，排除直接交手，逐队剔除复核方向，并以 Wilson 区间排序 |
 | M07 教练工作台 | M01 至 M06 | `service.py` 维护只读索引和证据。`server.py` 处理静态文件和接口。`web/` 负责中文和英文视图、局部地图、回放、浏览器笔记和打印导出 |
 
-「选手画像」复用 M02 的选手数据和 M04 的补枪配对。`scout/player_cards.py` 在服务启动时建立参照分布，按筛选计算 `players[].profile`，供 `web/profiles.js` 的卡面和雷达图共用。页面参数 `player`、`face` 只控制展示。详见[六维评分](player-cards.md)。
+「能力画像」复用 M02 的选手和战队数据及 M04 的补枪配对。`scout/player_cards.py` 在服务启动时分别建立参照分布，按筛选计算 `players[].profile`、`team_profile` 和每维的 `details`，供 `web/profiles.js` 的卡面和雷达图共用。页面参数 `subject`、`player`、`face`、`axis` 只控制展示。详见[六维评分](player-cards.md)。
 
 战术板及复盘通过 `web/ability-ranges.js` 读取[范围字典](ability-ranges.md)，共用 `web/ranges.js` 绘图。`tools/build_callouts.py` 根据底图变换生成每米对应的地图单位。战术假设、手动试放和参考轮廓均不进入原始事件或统计。
 

@@ -128,7 +128,7 @@ def check(port, out):
             action("pickPlayer", player["id"])
             scores = [str(metric["score"]) for metric in player["profile"]["metrics"]]
             assert page.locator(".card-stat").all_text_contents() == scores
-            assert page.locator(".profile-metric strong").all_text_contents() == scores
+            assert page.locator(".axis-toggle strong").all_text_contents() == scores
             assert page.locator(".overall").text_content() == str(player["profile"]["overall"])
             action("profileView", "radar")
             assert page.locator(".axis-score").all_text_contents() == scores
@@ -138,7 +138,8 @@ def check(port, out):
         ready()
         assert page.locator(".profile-chart b").inner_text() == player["name"]
         shot("RoundScope-radar")
-        page.locator(".profile-metric").last.click()
+        action("profileAxis", "trade")
+        page.locator(".profile-detail").first.click()
         trades = player["profile"]["metrics"][-1]
         assert page.locator(".roundrow").count() == len(trades["hit_rids"])
         action("subset", "1")
@@ -151,7 +152,8 @@ def check(port, out):
         filtered = page.request.get(url + "/api/report?team=79&map=lotus&side=attacker").json()
         attack = next(p for p in filtered["players"] if p["id"] == player["id"])
         assert attack["n"] < player["n"]
-        assert page.locator(".profile-metric small").first.inner_text().endswith(f"/ {attack['n']}")
+        action("profileAxis", "kpr")
+        assert page.locator(".profile-detail small").first.inner_text().endswith(f"/ {attack['n']}")
         action("reset")
         tab("brain")
         assert page.locator(".analysis-card").count() > 4

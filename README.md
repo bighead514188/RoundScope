@@ -4,6 +4,10 @@
 
 RoundScope 让教练从队伍习惯直接跳到原回合。支持敌队侦察、Cloud9 与 Cloud9 GC 自查。两个名单独立统计。当前版本包含 M01 到 M07 的数据管道、特征、模型、工作台、回合复盘与交付工具。详见[模块与接口](docs/modules.md)、[逐项口径](docs/metrics.md)和[算法说明](docs/intelligence.md)。
 
+## Windows 下载
+
+从 [GitHub Releases](https://github.com/bighead514188/RoundScope/releases) 获取历史版本，或直接打开[最新正式版](https://github.com/bighead514188/RoundScope/releases/latest)。首次使用请下载 Windows 压缩包并完整解压。发行包内置 Python，不含比赛数据。已有兼容的 `arena.duckdb` 时可单独下载 `RoundScope.exe`。准备数据前请阅读[授权和部署说明](docs/deployment.md)。
+
 ## 直接使用
 
 本机工作目录已有 `build/arena.duckdb`。双击项目根目录的 `start.cmd` 运行当前源码。若已启动旧版，请在旧版控制台按 Ctrl+C 停止服务后再启动。浏览器右上角可切换语言。历史发行包保留打包时的界面。
@@ -71,6 +75,19 @@ node --test tests/ability-ranges.test.mjs tests/report-scope.test.mjs
 ```
 
 Python 单元测试使用合成数据。技能字典和对比筛选测试使用 Node.js 24，运行工作台无需安装 Node.js。快照检查覆盖所有已选战队与地图。启动无密码的本机服务后，`tools/check_profiles.py` 可使用 Chromium 或 Edge 检查两类画像，支持含常规地图和英雄的合成快照。若当前队伍有多张地图，还会检查跨图对比。全赛区浏览器验收使用本机 Edge、完整赛区快照和默认端口。测试使用临时浏览器上下文。`build` 内的截图、简报仅供本地检查。
+
+## 自动发布 Windows 版本
+
+将新版本标签推到 GitHub 即可触发 [Windows release](https://github.com/bighead514188/RoundScope/actions/workflows/windows-release.yml)。支持 `1.2`、`1.2.3` 及带小写 `v` 的相同格式。确认目标提交含工作流后，按实际版本号执行以下命令。
+
+```shell
+git tag -a 1.2 -m "RoundScope 1.2"
+git push origin 1.2
+```
+
+工作流在 Windows x64 上从标签提交构建，自动把版本写入构建副本，运行单元测试并用合成比赛启动 EXE。校验通过后，GitHub Release 提供独立 EXE、Windows 压缩包、源码压缩包和 `SHA256SUMS.txt`。发布使用仓库自带的 `GITHUB_TOKEN`。推送标签的用户需有仓库写入权限。若从另一条 Actions 工作流用默认 `GITHUB_TOKEN` 推送标签，GitHub 不会触发新的推送工作流，可手动运行。
+
+补发旧版本时，在 Actions → Windows release → Run workflow 选择 `main`，输入已存在的标签名。旧版本不会取代较高版本的 Latest 标记，重复运行会保留已发布的附件。若上传中断，可重新运行以补全同一提交的自动草稿。发布说明可在打标签前写入 `.github/release-notes/版本号.md`，文件名省略前缀 `v`。
 
 ## M01 时间切片示例
 

@@ -39,6 +39,9 @@
 | `GET /api/report?team=79&map=lotus&mode=profiles` | `scope`、`n`、`rounds`、`players`（仅含身份、出场、角色、回合键与画像）、`team_profile` |
 | `GET /api/report?team=79&map=lotus&side=attacker&patch=10.06&mode=spatial&window=early&hero=neon&ability=fast-lane` | 单独的空间结果，含事件、可定位数、分区、重复释放、技能明细、样本及位置质量 |
 | `GET /api/replay?rid=…` | 用报告返回的 rid 取单回合，含双方选手、按时间排序事件、时间片。角色切换会改变主队视角 |
+| `GET /api/coach/status` | 默认 Qwen 状态、是否允许手填配置及预设模型信息，无凭据 |
+| `POST /api/coach/test` | 向选定服务发送固定的 JSON 格式测试，不读取比赛 |
+| `POST /api/coach` | 提交 `rid`、`scope`、`lang`，使用[默认或指定模型](ai-coach.md)返回复盘报告和回放证据。比赛库仍为只读 |
 
 全局查询条件为 `team, map, side, against, patch, buy, series, composition, weapon`。武器筛选匹配本队任意选手开局已识别的主武器或副武器，经济页的武器统计按人优先取主武器。地图局部条件为 `hero, ability, caster, layer, window, at`。技能指定英雄。`utility` 图层支持 `prep, early, late, opening, middle, end, round`，分别对应准备期、0–10、10–20、0–20、20–40、40 秒后与完整交战期。`op` 图层的 `at` 支持 0、5、10、15、20、30、40 秒。自定义切片间隔可能缺少这些时间点，部署应使用默认一秒切片。
 

@@ -117,6 +117,8 @@ def package(version, arch):
     files = {"RoundScope": BINARY.read_bytes(), "Start.command": START.encode(),
              "Prepare.command": PREPARE.encode(),
              "START-HERE.txt": GUIDE.format(version=version, arch=arch, license=LICENSE).encode()}
+    if Path("docs/ai-coach.md").is_file():
+        files["docs/ai-coach.md"] = Path("docs/ai-coach.md").read_bytes()
     files.update({"licenses/" + name: path.read_bytes() for name, path in licenses()})
     with ZipFile(archive, "w") as z:
         for name, data in files.items():

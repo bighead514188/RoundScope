@@ -25,6 +25,7 @@ permissions:
 
 env:
   TAG: ${{ github.event_name == 'pull_request' && '0.0.0' || inputs.tag || github.ref_name }}
+  PYTHONUTF8: '1'
 
 jobs:
   build:
@@ -56,7 +57,7 @@ jobs:
             commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha | tr -d '\r')
             [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
             if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-              test "$commit" = "$GITHUB_SHA"
+              test "$commit" = "$(git rev-parse HEAD)"
             fi
           fi
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
@@ -75,7 +76,13 @@ jobs:
         run: python ../.github/scripts/stamp_version.py "$env:VERSION"
       - name: Run synthetic tests
         working-directory: source
-        run: python -m unittest discover -s tests
+        shell: bash
+        run: |
+          set -eo pipefail
+          if ! python -m unittest discover -bs tests 2>&1 | tee ../unit.log; then
+            python -c "from pathlib import Path; print('::error title=Test failure::' + Path('../unit.log').read_text()[:4000].replace('%','%25').replace(chr(10),'%0A'))"
+            exit 1
+          fi
       - name: Build RoundScope.exe
         working-directory: source
         run: python tools/package_windows.py

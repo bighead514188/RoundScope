@@ -66,7 +66,7 @@ function visit(node){
     const text=node.data==='收藏回合'&&node.parentElement?.tagName==='H2'?'Bookmarked rounds':translate(node.data)
     if(text!==node.data)node.data=text
   }else if(node.nodeType===1){
-    if(node.matches('script,style,.locale,.memo,.ico'))return
+    if(node.matches('script,style,.locale,.memo,.ico,#coach'))return
     for(const key of ['aria-label','alt','title','placeholder']){
       const text=node.getAttribute(key)
       if(text)node.setAttribute(key,translate(text))
@@ -79,7 +79,7 @@ document.title='RoundScope · VALORANT Tactical Scouting'
 visit(document.body)
 new MutationObserver(records=>{
   for(const {addedNodes,target} of records){
-    if(target.nodeType===1&&target.closest('.memo,.locale'))continue
+    if(target.nodeType===1&&target.closest('.memo,.locale,#coach'))continue
     for(const child of addedNodes)visit(child)
   }
 }).observe(document.body,{childList:true,subtree:true})

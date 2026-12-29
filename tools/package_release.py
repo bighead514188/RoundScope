@@ -25,7 +25,7 @@ def put(archive, name, data):
 def source():
     files = ["README.md", "Dockerfile", "compose.yaml", ".dockerignore", ".gitignore", "desktop.py",
              "requirements.txt", "requirements-notebook.txt", "requirements-server.txt", "requirements-dev.txt",
-             "start.cmd", ".run/RoundScope.run.xml", "scout/maps.json"]
+             "start.cmd", ".run/RoundScope.run.xml", "scout/maps.json", "tools/SetupCoach.ps1"]
     for directory, suffixes in {
         "scout": {".py"}, "tests": {".py", ".mjs"}, "tools": {".py", ".cmd"}, "valprep": {".py", ".sql"},
         "docs": {".md", ".txt"}, "web": {".html", ".js", ".css", ".woff2", ".png", ".svg"},
@@ -48,6 +48,8 @@ def windows():
     with ZipFile(WINDOWS, "w", ZIP_DEFLATED) as archive:
         put(archive, "RoundScope.exe", (OUT / "RoundScope.exe").read_bytes())
         put(archive, "Prepare.cmd", (ROOT / "tools/Prepare.cmd").read_bytes())
+        for name in ("tools/SetupCoach.ps1", "docs/ai-coach.md"):
+            put(archive, name, (ROOT / name).read_bytes())
         put(archive, "START-HERE.md", (ROOT / "docs/JUDGING.md").read_bytes())
         put(archive, "licenses/Python.txt", (Path(sys.base_prefix)/"LICENSE.txt").read_bytes())
         for path in (ROOT / "docs").glob("*-OFL.txt"):

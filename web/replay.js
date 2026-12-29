@@ -18,6 +18,13 @@ const labels={
 }
 let timer,active
 export function stop(){clearInterval(timer);timer=null;active=null}
+// The original replay DOM stays detached during evidence review. Keep its bindings
+// and exact event selection, but never run two playback clocks at once.
+export function suspendReplay(){
+  pause()
+  const state=active
+  return ()=>{stop();active=state}
+}
 export function reviewMarkup(data,cat){
   const r=data.round
   return `<div class="match-head"><strong>${safe(r.team_name)} <span>${r.score_before} – ${r.opp_score_before}</span> ${safe(r.opponent_name)}</strong>
@@ -130,7 +137,7 @@ export function activate(data,point){
   active={data,t:0,names:Object.fromEntries(data.players.map(p=>[p.player_id,p]))}
   zoomable($('replay-map'))
   active.ranges=replayRanges(data.round,pause)
-  const event=point&&point.ability!=='operator'?data.events.findIndex(e=>e.kind==='player-used-ability'&&
+  const event=point?.ability&&point.ability!=='operator'?data.events.findIndex(e=>e.kind==='player-used-ability'&&
     (!point.phase||point.phase===e.phase)&&e.elapsed_ms===point.t&&e.target_id===point.ability&&active.names[e.actor_id]?.player_name===point.name):-1
   if(event>=0&&data.events[event].phase==='buy')document.querySelector('[data-choice=etype]').value='prep'
   timeline(); draw(point?.t??0,event>=0?event:null)

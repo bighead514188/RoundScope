@@ -15,8 +15,12 @@ from urllib.parse import parse_qsl, urlsplit
 
 import orjson
 
+from .coach import Coach, ERRORS, ModelFailure
+
 ROOT = Path(__file__).resolve().parents[1]
 JSON = "application/json"
+LOOPBACK = ("localhost", "127.0.0.1", "::1")
+COACH_BODY_LIMIT = 8192
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript",
          ".mjs": "text/javascript", ".css": "text/css", ".woff2": "font/woff2",
          ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg",
@@ -53,8 +57,44 @@ def static_file(web, path):
     return file.read_bytes(), TYPES[file.suffix]
 
 
-def create_app(scout, web=ROOT / "web", password="", limit=4):
+def _custom_allowed(env):
+    """Only a direct connection to a loopback-bound app can supply a destination."""
+    try:
+        host = urlsplit("//" + env.get("HTTP_HOST", "")).hostname
+    except ValueError:
+        return False
+    return (host in LOOPBACK and env.get("REMOTE_ADDR") in LOOPBACK
+            and not any(k == "HTTP_FORWARDED" or k.startswith("HTTP_X_FORWARDED_") for k in env))
+
+
+def _coach_request(coach, payload, test, custom):
+    if not isinstance(payload, dict) or payload.get("lang") not in ("zh", "en"):
+        raise ValueError
+    provider = payload.get("provider", "local")
+    fields = {"lang"} if test else {"rid", "scope", "lang"}
+    if provider == "local":
+        if test or set(payload) != fields:
+            raise ValueError
+        return coach.analyze(payload["rid"], payload["scope"], payload["lang"])
+    if provider not in ("custom", "configured"):
+        raise ValueError
+    if payload.get("consent") is not True:
+        raise ModelFailure("consent")
+    if provider == "custom":
+        if not custom:
+            raise ModelFailure("address")
+        fields.add("api")
+    if set(payload) != fields | {"provider", "consent"}:
+        raise ValueError
+    if test:
+        return coach.test(provider, payload.get("api"))
+    return coach.analyze(payload["rid"], payload["scope"], payload["lang"],
+                         provider=provider, api=payload.get("api"))
+
+
+def create_app(scout, web=ROOT / "web", password="", limit=4, coach=None, *, desktop_api=False):
     web = web.resolve()
+    coach = coach or Coach(scout)
     slots = threading.BoundedSemaphore(limit)
     auth = b"Basic " + base64.b64encode(("scout:" + password).encode())
 
@@ -81,7 +121,7 @@ def create_app(scout, web=ROOT / "web", password="", limit=4):
 
         def respond(status, body, mime=JSON, extra=()):
             headers = [*SECURITY, *extra]
-            if status == 200:
+            if status == 200 and method != "POST" and path != "/api/coach/status":
                 headers.append(("Vary", "Accept-Encoding"))
                 if (len(body) >= 1024 and not mime.startswith(("font/", "image/"))
                         and accepts_gzip(env.get("HTTP_ACCEPT_ENCODING", ""))):
@@ -110,13 +150,43 @@ def create_app(scout, web=ROOT / "web", password="", limit=4):
                 host = urlsplit("//" + env.get("HTTP_HOST", "")).hostname
             except ValueError:
                 host = None
-            if host not in ("localhost", "127.0.0.1", "::1"):
+            if host not in LOOPBACK:
                 return error(403, "Invalid host")
         navigation = path == "/" and env.get("HTTP_SEC_FETCH_MODE") == "navigate"
         if not navigation and env.get("HTTP_SEC_FETCH_SITE") in ("cross-site", "same-site"):
             return error(403, "Cross-origin request")
+        if path in ("/api/coach", "/api/coach/test"):
+            if method != "POST":
+                return error(405, "POST required", [("Allow", "POST")])
+            if env.get("CONTENT_TYPE", "").split(";")[0].strip().lower() != JSON:
+                return error(415, "JSON required")
+            if env.get("HTTP_ORIGIN") and env["HTTP_ORIGIN"] not in (
+                "http://" + env.get("HTTP_HOST", ""), "https://" + env.get("HTTP_HOST", "")
+            ):
+                return error(403, "Invalid origin")
+            try:
+                size = int(env.get("CONTENT_LENGTH") or 0)
+                if not 0 < size <= COACH_BODY_LIMIT or env.get("QUERY_STRING"):
+                    return error(400, "Invalid coach request")
+                payload = orjson.loads(env["wsgi.input"].read(size))
+                report = _coach_request(coach, payload, path.endswith("/test"), desktop_api and _custom_allowed(env))
+                return respond(200, orjson.dumps(report))
+            except ModelFailure as exc:
+                code = exc.args[0]
+                status, zh, en = ERRORS[code]
+                message = zh if payload["lang"] == "zh" else en
+                return respond(status, orjson.dumps({"error": message, "code": code}))
+            except KeyError:
+                return error(404, "Unknown round")
+            except ValueError:
+                return error(400, "Invalid coach request")
+            except Exception:
+                logging.error("Coach request failed")
+                return error(500, "Internal server error")
         if method not in ("GET", "HEAD"):
             return error(405, "Read only", [("Allow", "GET, HEAD")])
+        if path == "/api/coach/status":
+            return respond(200, orjson.dumps(coach.status(desktop_api and _custom_allowed(env))))
         limited = path in ("/api/catalog", "/api/report", "/api/replay")
         if limited and not slots.acquire(blocking=False):
             return error(503, "Busy", [("Retry-After", "1")])
@@ -175,9 +245,10 @@ def main(desktop=False):
     print(f"RoundScope 1.1   |   Loading {args.db.name} ...", flush=True)
     scout = Scout(args.db)
     try:
-        server = create_server(create_app(scout, password=password), host=args.host, port=args.port,
-                               threads=8, connection_limit=64, channel_timeout=60,
-                               max_request_header_size=16384, max_request_body_size=1024)
+        app = create_app(scout, password=password, desktop_api=args.host in LOOPBACK)
+        server = create_server(app, host=args.host, port=args.port,
+                               threads=8, connection_limit=64, channel_timeout=195,
+                               max_request_header_size=16384, max_request_body_size=COACH_BODY_LIMIT)
         print(f"Ready   |   {len(scout.teams)} teams   |   {scout.info['stats']['rounds']} rounds", flush=True)
         if args.host == "127.0.0.1":
             print(f"Open {url}   |   Ctrl+C to stop", flush=True)

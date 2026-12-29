@@ -4,6 +4,7 @@ import {overview,mapView,compare,tactics,roster,spatialDetails,mapFoot,registry,
 import {readMark,editor,saveMark} from './notes.js'
 import {zoomable,plot} from './radar.js'
 import {reviewMarkup,activate,playAction,stop,snapshotPlan} from './replay.js'
+import {mountCoach} from './coach.js'
 import {glyph} from './board-icons.js'
 import {profiles,revealPlayer,profileAxis} from './profiles.js'
 import {comparison} from './profile-compare.js'
@@ -16,6 +17,12 @@ const s={...defaults,sort:'n',asc:false,player:'',face:'card'}
 const dialog=$('panel')
 let request=0,replayId=0,timeout,stack=[],evIndex,archiveMode='',archiveQ=''
 let rowsById=new Map()
+let coach
+function endReplay(){
+  coach?.dispose()
+  coach=null
+  stop()
+}
 const currentTeam=(scope=s)=>s.cat.teams.find(t=>t.id===scope.team)
 const currentMap=(scope=s)=>currentTeam(scope).maps.find(m=>m.id===scope.map)
 const filterScope=slot=>slot==='b'?s.right:s
@@ -36,8 +43,8 @@ function notify(text){
   $('alert').hidden=false;$('alert').textContent=text
   timeout=setTimeout(()=>$('alert').hidden=true,3700)
 }
-async function api(path,params={}){
-  const resp=await fetch('/api/'+path+'?'+new URLSearchParams(params))
+async function api(path,params={},signal){
+  const resp=await fetch('/api/'+path+'?'+new URLSearchParams(params),{signal})
   if(!resp.ok)throw new Error((await resp.json()).error||'请求失败，请重试')
   return resp.json()
 }
@@ -188,20 +195,24 @@ async function load(push=true,mapOnly=false){
 function modal(name,body,cls='',back=false){
   if(!back)stack=[]
   else if(dialog.open)stack.push({html:dialog.innerHTML,cls:dialog.className,scroll:dialog.scrollTop,index:evIndex})
-  stop()
+  endReplay()
   dialog.className=cls
   dialog.innerHTML=`<div class="modal-top">${stack.length?btn('back',icon('back'),'quiet','','返回'):''}<h2 id="modal-title">${safe(name)}</h2>${btn('close',icon('close',21),'quiet','','关闭')}</div><div class="body">${body}</div>`
   if(!dialog.open)dialog.showModal()
   dialog.scrollTop=0
 }
 function back(){
-  stop();replayId++
+  if(coach?.back())return
+  endReplay();replayId++
   const prev=stack.pop()
   if(!prev){dialog.close();return}
   dialog.innerHTML=prev.html;dialog.className=prev.cls;dialog.scrollTop=prev.scroll;evIndex=prev.index
 }
-dialog.addEventListener('close',()=>{stop();stack=[];replayId++})
-dialog.addEventListener('cancel',e=>{if(stack.length){e.preventDefault();back()}})
+dialog.addEventListener('close',()=>{endReplay();stack=[];replayId++})
+dialog.addEventListener('cancel',e=>{
+  if(coach?.back())e.preventDefault()
+  else if(stack.length){e.preventDefault();back()}
+})
 dialog.addEventListener('click',e=>{if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left)dialog.close()})
 function filters(slot=''){
   const scope=filterScope(slot)
@@ -247,7 +258,12 @@ async function showRound(rid){
   try{
     const data=await api('replay',{rid})
     if(id!==replayId||!dialog.open)return
-    dialog.querySelector('.body').innerHTML=reviewMarkup(data,s.cat)+editor(rid);activate(data,point)
+    const render=(record,key,position)=>{
+      dialog.querySelector('.body').innerHTML=reviewMarkup(record,s.cat)+editor(key)
+      activate(record,position)
+    }
+    render(data,rid,point)
+    coach=mountCoach(dialog,rid,data,render,(rid,signal)=>api('replay',{rid},signal))
   }catch(e){if(id===replayId)dialog.querySelector('.body').innerHTML=empty(e.message)}
 }
 function archive(s,d){

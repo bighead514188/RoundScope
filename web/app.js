@@ -1,4 +1,4 @@
-import {$,icon,safe,side,pct,num,buyNames,logo,btn,choose,empty,ms,zone,eventTime} from './ui.js'
+import {$,icon,safe,side,pct,num,buyNames,logo,btn,choose,empty,ms,zone,eventTime,filterLabels} from './ui.js'
 import {zh,english} from './lexicon.js'
 import {overview,mapView,compare,tactics,roster,spatialDetails,mapFoot,registry,playerInfo,games,followUp} from './views.js'
 import {readMark,editor,saveMark} from './notes.js'
@@ -6,18 +6,19 @@ import {zoomable,plot} from './radar.js'
 import {reviewMarkup,activate,playAction,stop,snapshotPlan} from './replay.js'
 import {glyph} from './board-icons.js'
 import {profiles,revealPlayer,profileAxis} from './profiles.js'
-import {comparison,comparisonTeams,comparisonPlayers} from './profile-compare.js'
+import {comparison} from './profile-compare.js'
+import {advanced,comparisonScope,writeComparison,reportParams,sameScope} from './report-scope.js'
 
 const tabs={overview:'战术总览',map:'技能地图',profiles:english?'Profiles':'能力画像',users:'选手与经济',brain:'战术模式',chart:'对照分析',replay:'回合档案'}
 const mapDefaults={hero:'',caster:'',ability:'',window:'opening',layer:'utility',at:'0',view:'heat'}
-const advanced={patch:'',against:'',buy:'',series:'',composition:'',weapon:''}
 const defaults={team:'79',map:'lotus',side:'',page:'overview',...mapDefaults,...advanced}
 const s={...defaults,sort:'n',asc:false,player:'',face:'card'}
 const dialog=$('panel')
 let request=0,replayId=0,timeout,stack=[],evIndex,archiveMode='',archiveQ=''
 let rowsById=new Map()
-const currentTeam=()=>s.cat.teams.find(t=>t.id===s.team)
-const currentMap=()=>currentTeam().maps.find(m=>m.id===s.map)
+const currentTeam=(scope=s)=>s.cat.teams.find(t=>t.id===scope.team)
+const currentMap=(scope=s)=>currentTeam(scope).maps.find(m=>m.id===scope.map)
+const filterScope=slot=>slot==='b'?s.right:s
 const allOptions=(label,pairs)=>[['',label],...new Map(pairs)]
 const resetMap=()=>Object.assign(s,mapDefaults)
 const archiveState=()=>s.page==='replay'?{mode:archiveMode,query:archiveQ}:null
@@ -50,9 +51,7 @@ function stateUrl(){
     if(s.face==='radar')q.set('face','radar')
     if(s.axis!=='kpr')q.set('axis',s.axis)
     if(s.compare){
-      q.set('compare','1')
-      if(s.compareTeam)q.set('compareTeam',s.compareTeam)
-      if(s.subject==='player'&&s.comparePlayer)q.set('comparePlayer',s.comparePlayer)
+      writeComparison(q,s.right,s.subject)
       if(s.face==='radar'&&s.overlay)q.set('overlay','1')
     }
   }
@@ -67,12 +66,11 @@ function restore(){
   s.subject=s.page==='profiles'&&query.get('subject')==='team'?'team':'player'
   s.axis=profileAxis(s.page==='profiles'?query.get('axis'):null)
   s.compare=s.page==='profiles'&&query.get('compare')==='1'
-  s.compareTeam=s.compare?query.get('compareTeam')||'':''
-  s.comparePlayer=s.compare?query.get('comparePlayer')||'':''
   s.overlay=s.compare&&s.face==='radar'&&query.get('overlay')==='1'
   if(!currentTeam())s.team=s.cat.teams[0].id
   if(!currentMap())s.map=currentTeam().maps[0].id
   if(!['','defender','attacker'].includes(s.side))s.side=''
+  s.right=s.compare?comparisonScope(s,query):null
   if(s.page!=='map'){s.layer='utility';s.caster=''}
   if(!['heat','dot'].includes(s.view))s.view='heat'
   restoreArchive()
@@ -81,14 +79,21 @@ function params(){
   return Object.fromEntries(Object.keys(defaults).filter(k=>s[k]&&k!=='page'&&k!=='view').map(k=>[k,s[k]]))
 }
 function header(){
-  const t=currentTeam(),g=currentMap(),d=s.report
-  const count=Object.keys(advanced).filter(k=>s[k]).length
+  const d=s.report
   $('top').innerHTML=`<div class="top-inner">${btn('home','<img src="/mark.svg" alt=""><span>ROUND<em>SCOPE</em></span>','brand','','回到首页')}
     <nav>${Object.keys(tabs).map(k=>btn('tab',icon(k,17)+tabs[k],s.page===k?'current':'',k)).join('')}</nav>
     ${btn('board',glyph('board',17)+(english?'Board':'战术板'),'open-board')}
     <div class="actions">${btn('data','<i class="beacon"></i><span>数据中心</span>'+icon('data',17),'data','','数据中心')}
     ${btn('language',english?'中文':'EN','locale','',english?'切换为中文':'English')}${btn('help',icon('help',19),'quiet','','帮助与分析口径')}${btn('export',icon('export',16)+'<span>导出简报</span>','btn solid','','导出简报')}</div></div>`
-  const n=d?.n??'…'
+  $('scope').hidden=s.compare
+  if(s.compare)$('scope').replaceChildren()
+  else scopeBar(d)
+  $('footer').innerHTML=`<span>ROUNDSCOPE <em>1.1</em>　 /　GRID 赛事数据 · ${s.cat.stats.series} 场系列赛</span>${btn('help','统计口径与来源 '+icon('info',14),'quiet')}`
+  document.querySelector('[data-act="export"]').disabled=!d?.n
+}
+function scopeBar(d){
+  const t=currentTeam(),g=currentMap(),n=d?.n??'…'
+  const labels=filterLabels(s,g),count=labels.length
   $('scope').innerHTML=`<div class="scope-main"><div class="scope-id">
     <div class="picker teampick">${logo(t)}<div><b>${safe(t.name)} ${icon('down',17)}</b><small>${d?.games??'…'} 个地图局<span>·</span>${n} 个回合</small></div>
       ${choose('team',t.id,s.cat.teams.map(m=>[m.id,m.name+' · '+m.n+' 回合']),'分析战队')}</div>
@@ -100,11 +105,8 @@ function header(){
     ${btn('filters',icon('filter',16)+'筛选'+(count?`<b>${count}</b>`:''),'btn '+(count?'mint':''))}
     ${btn('reset',icon('reset',17),'quiet','','重置筛选')}</div></div>`
   if(count){
-    const labels={patch:'版本 '+s.patch,against:'对阵 '+(g.games.find(a=>a.opponent===s.against)?.name||s.against),buy:buyNames[s.buy],series:'系列赛 '+s.series,composition:s.composition.split('+').map(zh).join(' · '),weapon:'持有 '+zh(s.weapon)}
-    $('scope').innerHTML+=`<div class="active-filters">${Object.keys(labels).filter(k=>s[k]).map(k=>btn('clear',safe(labels[k])+icon('close',12),'tag',k)).join('')}</div>`
+    $('scope').innerHTML+=`<div class="active-filters">${labels.map(([k,label])=>btn('clear',safe(label)+icon('close',12),'tag',k)).join('')}</div>`
   }
-  $('footer').innerHTML=`<span>ROUNDSCOPE <em>1.0</em>　 /　GRID 赛事数据 · ${s.cat.stats.series} 场系列赛</span>${btn('help','统计口径与来源 '+icon('info',14),'quiet')}`
-  document.querySelector('[data-act="export"]').disabled=!d?.n
 }
 function paint(){
   const el=$('main-map')
@@ -126,10 +128,13 @@ function content(){
   if(s.page==='profiles'){
     // Filtering a comparison must not silently substitute a different player.
     if(!s.player||(!comparing&&d.n&&!d.players.some(p=>p.id===s.player))){
-      s.player=d.players.find(p=>!comparing||p.id!==s.comparePlayer)?.id||d.players[0]?.id||''
+      s.player=d.players[0]?.id||''
     }
     if(comparing&&s.other?.n){
-      if(!s.comparePlayer||s.comparePlayer===s.player)s.comparePlayer=comparisonPlayers(s)[0]?.id||''
+      if(!s.right.player){
+        const players=s.other.players
+        s.right.player=players.find(p=>p.id!==s.player)?.id||players[0]?.id||''
+      }
       for(const row of s.other.rounds)rowsById.set(row.rid,row)
     }
     history.replaceState(null,'',stateUrl())
@@ -143,18 +148,11 @@ window.addEventListener('resize',()=>{if(s.page==='profiles')revealPlayer()})
 async function load(push=true,mapOnly=false){
   const id=++request
   const comparing=s.page==='profiles'&&s.compare
-  if(comparing){
-    const teams=comparisonTeams(s)
-    if(!teams.some(team=>team.id===s.compareTeam)){
-      s.compareTeam=s.subject==='player'?s.team:teams[0]?.id||''
-      s.comparePlayer=''
-    }
-  }
   if(push)history.pushState(archiveState(),'',stateUrl())
   // A partial response may only enrich a completed report with exactly the same cohort.
   const prior=s.report
-  const sameScope=prior&&['team','map','side',...Object.keys(advanced)].every(k=>(prior.scope[k]??'')===s[k])
-  const partial=mapOnly&&sameScope
+  const reuseMain=sameScope(prior?.scope,s)
+  const partial=mapOnly&&reuseMain
   const workspace=$('workspace')
   const choice=comparing&&document.activeElement?.dataset.choice
   workspace.setAttribute('aria-busy','true')
@@ -165,15 +163,15 @@ async function load(push=true,mapOnly=false){
   header()
   try{
     // Fetch the two sides under the same request id. Local view changes need no new report.
-    const remote=comparing&&s.compareTeam&&s.compareTeam!==s.team
-    const reuseOther=remote&&sameScope&&s.other?.scope.team===s.compareTeam
+    const separate=comparing&&!sameScope(s,s.right)
+    const reuseOther=separate&&sameScope(s.other?.scope,s.right)
     const [data,other]=await Promise.all([
-      s.page==='profiles'&&sameScope?prior:api('report',{...params(),mode:partial?'spatial':'full'}),
-      reuseOther?s.other:remote?api('report',{...params(),team:s.compareTeam,mode:'profiles'}).catch(()=>null):null
+      s.page==='profiles'&&reuseMain?prior:api('report',{...params(),mode:partial?'spatial':'full'}),
+      reuseOther?s.other:separate?api('report',{...reportParams(s.right),mode:'profiles'}).catch(()=>null):null
     ])
     if(id!==request)return
     s.report=partial?{...prior,spatial:data}:data
-    s.other=remote?other:comparing&&s.compareTeam===s.team?s.report:null
+    s.other=separate?other:comparing?s.report:null
     content()
   }catch(e){
     if(id!==request)return
@@ -205,18 +203,21 @@ function back(){
 dialog.addEventListener('close',()=>{stop();stack=[];replayId++})
 dialog.addEventListener('cancel',e=>{if(stack.length){e.preventDefault();back()}})
 dialog.addEventListener('click',e=>{if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left)dialog.close()})
-function filters(){
-  const matches=currentMap().games
+function filters(slot=''){
+  const scope=filterScope(slot)
+  const map=currentMap(scope),matches=map.games
   const defs=[
     ['against','对手',allOptions('全部对手',matches.map(m=>[m.opponent,m.name]))],
     ['patch','比赛版本',allOptions('全部版本',matches.map(m=>[m.patch,m.patch]))],
     ['buy','开局装备',allOptions('全部装备档',Object.entries(buyNames))],
-    ['weapon','开局持有',allOptions('全队任意主副武器',currentMap().weapons.map(k=>[k,zh(k)]))],
+    ['weapon','开局持有',allOptions('全队任意主副武器',map.weapons.map(k=>[k,zh(k)]))],
     ['composition','本队阵容',allOptions('全部阵容',matches.map(m=>[m.composition,m.composition.split('+').map(zh).join(' · ')]))],
     ['series','系列赛',allOptions('全部系列赛',matches.map(m=>[m.series,m.date+' · vs '+m.name]))]]
-  modal('筛选样本',`<p>${safe(currentTeam().name)} · ${zh(s.map)} · ${side(s.side)}</p>
-    ${defs.map(([k,l,opts])=>`<div class="filterfield"><b>${l}</b>${choose('draft-'+k,s[k],opts,l)}</div>`).join('')}
-    <div class="line form-actions">${btn('reset','重置全部','btn')}${btn('apply','应用筛选','btn solid')}</div>`,'narrow')
+  const title=slot==='b'?(english?'Right filters':'右侧筛选'):slot==='a'?(english?'Left filters':'左侧筛选'):'筛选样本'
+  const reset=slot?btn('compareReset',english?'Reset this side':'重置本侧','btn',slot):btn('reset','重置全部','btn')
+  modal(title,`<p>${safe(currentTeam(scope).name)} · ${safe(zh(scope.map))} · ${side(scope.side)}</p>
+    ${defs.map(([k,l,opts])=>`<div class="filterfield"><b>${l}</b>${choose('draft-'+k,scope[k],opts,l)}</div>`).join('')}
+    <div class="line form-actions">${reset}${btn('apply','应用筛选','btn solid',slot)}</div>`,'narrow')
 }
 function rowList(rows,points=[]){
   return rows.map(r=>{
@@ -272,7 +273,7 @@ function help(){
   modal('分析口径与使用说明',`<h3>01　选择研究对象</h3><p>当前战队即分析主体。切换战队和地图后可选攻防、对手、版本、装备档、阵容和系列赛。点击指标查看证据回合。图中的趋势线对应近期最多 12 个有相关样本的地图局。</p>
     <h3>02　解读地图</h3><p>热图是施法者释放位置密度，无法直接确定技能落点。区域取 18 米内最近地图标注，跨墙和高低差可能造成偏差。开局从屏障落下计时。时间窗左闭右开，分母为进入该时段的匹配出场回合，缺少坐标的事件也参与次数统计。</p>
     <h3>03　回合证据</h3><p>首杀率以发生敌我击杀的回合为分母。开局持有武器不等于购买。有效位置来自片首可用的最近坐标，重复坐标不会重置时间。复盘中 ≈ 表示参考前后观测推算的站位，可关闭。估算不参与统计。死亡或缺乏可靠依据时隐藏。</p>
-    <h3>04　使用范围</h3><p>RoundScope 1.0 · 仅用于 Sky's The Limit 赛事项目与授权评审。比赛数据 © GRID eSports GmbH、Riot Games, Inc.。补充及索引 © Cloud9 Esports, Inc.。地图与英雄素材来自 Valorant-API，队标用于标识参赛队伍。</p>
+    <h3>04　使用范围</h3><p>RoundScope 1.1 · 仅用于 Sky's The Limit 赛事项目与授权评审。比赛数据 © GRID eSports GmbH、Riot Games, Inc.。补充及索引 © Cloud9 Esports, Inc.。地图与英雄素材来自 Valorant-API，队标用于标识参赛队伍。</p>
     <p>RoundScope was created under Riot Games’ “Legal Jibber Jabber” policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>`)
 }
 function briefMarkup(){
@@ -282,7 +283,7 @@ function briefMarkup(){
   const a=d.openings[0],b=d.intelligence.pairs[0],x=d.intelligence.tendencies[0]
   const saved=d.rounds.filter(r=>readMark(r.rid)!=null)
   const ref=(ids=[])=>[...ids].reverse().slice(0,3).map(id=>{const r=rowsById.get(id);return safe(r.series_id+' · '+r.opponent_name+' · R'+r.round_no)}).join('　/　')||'—'
-  const html=`<div class="brief"><small class="brief-title">ROUNDSCOPE　/　SCOUTING REPORT　1.0</small>
+  const html=`<div class="brief"><small class="brief-title">ROUNDSCOPE　/　SCOUTING REPORT　1.1</small>
    <h2>${safe(currentTeam().name)} · ${zh(s.map)} · ${side(s.side)}</h2>
    <p>${d.rounds.at(-1).live_start.slice(0,10)} 至 ${d.rounds[0].live_start.slice(0,10)} · ${d.series} 场系列赛 · ${d.n} 回合</p>
    <p>${safe([s.against&&d.rounds[0].opponent_name,s.patch,s.buy&&buyNames[s.buy],s.weapon&&zh(s.weapon),s.series,s.composition&&s.composition.split('+').map(zh).join(' + ')].filter(Boolean).join(' / '))}</p>
@@ -348,11 +349,23 @@ document.addEventListener('click',async ev=>{
       }else location.href=target
       break}
     case 'side':s.side=v;resetMap();load();break
-    case 'filters':filters();break
+    case 'filters':case 'compareFilters':filters(v);break
+    case 'compareReset':
+      dialog.close()
+      Object.assign(filterScope(v),advanced,{side:''})
+      load();break
+    case 'compareClear':{
+      const [slot,field]=v.split('.')
+      filterScope(slot)[field]=''
+      load();break}
     case 'reset':dialog.close();Object.assign(s,advanced,mapDefaults,{side:''});archiveQ=archiveMode='';load();break
     case 'clear':s[v]='';resetMap();load();break
-    case 'apply':for(const k of Object.keys(advanced))s[k]=dialog.querySelector(`[data-choice="draft-${k}"]`).value
-      dialog.close();resetMap();load();break
+    case 'apply':{
+      const scope=filterScope(v)
+      for(const k of Object.keys(advanced))scope[k]=dialog.querySelector(`[data-choice="draft-${k}"]`).value
+      dialog.close()
+      if(!v)resetMap()
+      load();break}
     case 'close':dialog.close();break
     case 'back':back();break
     case 'player':modal(english?'Player details':'选手详情',playerInfo(s.report.players.find(p=>p.id===v),s.page!=='profiles'));break
@@ -362,7 +375,7 @@ document.addEventListener('click',async ev=>{
     case 'profileCompare':
       s.compare=!s.compare
       s.face='card';s.overlay=false
-      if(!s.compare){s.compareTeam='';s.comparePlayer=''}
+      s.right=s.compare?comparisonScope(s):null
       await load()
       document.querySelector('[data-act=profileCompare]')?.focus({preventScroll:true})
       break
@@ -416,33 +429,29 @@ document.addEventListener('click',async ev=>{
   }
 })
 document.addEventListener('change',ev=>{
-  const choice=ev.target.dataset.choice,v=ev.target.value
-  const k=choice==='leftTeam'?'team':choice
+  const k=ev.target.dataset.choice,v=ev.target.value
   if(!k||dialog.open||ev.target.closest('[inert]'))return
   if(k==='result'){archiveMode=v;rememberArchive();content();return}
-  if(k==='leftPlayer'||k==='comparePlayer'){
-    if(k==='leftPlayer'){
-      if(v===s.comparePlayer)s.comparePlayer=s.team===s.compareTeam?s.player:''
-      s.player=v
-    }else s.comparePlayer=v
-    content()
-    document.querySelector(`[data-choice="${k}"]`)?.focus({preventScroll:true})
-    return
-  }
-  if(k==='compareTeam'){
-    s.compareTeam=v;s.comparePlayer=''
-    load(false)
+  const choice=/^(left|compare)(Team|Player|Map|Side)$/.exec(k)
+  if(choice&&s.compare){
+    const scope=choice[1]==='left'?s:s.right
+    const field=choice[2].toLowerCase()
+    scope[field]=v
+    if(field==='player'){
+      content()
+      document.querySelector(`[data-choice="${k}"]`)?.focus({preventScroll:true})
+      return
+    }
+    if(field==='team'){
+      scope.player=''
+      if(!currentMap(scope))scope.map=currentTeam(scope).maps[0].id
+    }
+    if(field!=='side')Object.assign(scope,advanced)
+    load()
     return
   }
   if(k==='team'||k==='map'){
-    if(k==='team'){
-      if(s.compare&&s.subject==='team'&&v===s.compareTeam){
-        s.compareTeam=s.team
-        const previous=s.player
-        s.player=s.comparePlayer
-        s.comparePlayer=previous
-      }else s.player=''
-    }
+    if(k==='team')s.player=''
     s[k]=v
     if(!currentMap())s.map=currentTeam().maps[0].id
     Object.assign(s,advanced,mapDefaults);archiveMode=archiveQ='';load()

@@ -3,7 +3,7 @@ import argparse
 import re
 import shutil
 import sys
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from playwright.sync_api import sync_playwright
 
@@ -163,12 +163,86 @@ def check_radars(page, left, right):
     side_by_side(charts)
 
 
+def report(page, data, **filters):
+    """Independently request the expected scope, without reading filters back from the UI."""
+    params = data["scope"] | filters | {"mode": "profiles"}
+    response = page.request.get(urljoin(page.url, "/api/report"), params=params)
+    assert response.ok, params
+    return response.json()
+
+
+def check_scopes(page, data, opponent):
+    # Both slots now hold the same team. Use a real game to keep the right side nonempty.
+    game = report(page, data, against=opponent)["rounds"][0]
+    right_side = game["side"]
+    left_side = "defender" if right_side == "attacker" else "attacker"
+    series = next((r["series_id"] for r in data["rounds"] if r["side"] == left_side), game["series_id"])
+    for slot, choice, side, field, value in (
+        ("a", "leftSide", left_side, "series", series),
+        ("b", "compareSide", right_side, "against", opponent),
+    ):
+        page.select_option(f"[data-choice={choice}]", side)
+        ready(page)
+        page.locator(f"[data-act=compareFilters][data-v={slot}]").click()
+        page.select_option(f"#panel [data-choice=draft-{field}]", value)
+        page.locator("#panel [data-act=apply]").click()
+        ready(page)
+
+    page.reload()
+    ready(page)
+    state = query(page.url)
+    assert (state["side"], state["series"]) == (left_side, series)
+    assert (state["compareSide"], state["compareAgainst"]) == (right_side, opponent)
+    left = report(page, data, side=left_side, series=series)
+    right = report(page, data, side=right_side, against=opponent)
+    if left["n"]:
+        check_values(page, left["team_profile"], right["team_profile"])
+    else:
+        assert page.locator(".comparison .empty").is_visible()
+    check_evidence(page, page.locator(".series-b [data-act=evidence]"), [r["rid"] for r in right["rounds"]])
+
+    page.locator("[data-act=compareReset][data-v=a]").click()
+    check_values(page, data["team_profile"], right["team_profile"])
+    state = query(page.url)
+    assert not {"side", "series"} & state.keys()
+    assert (state["compareSide"], state["compareAgainst"]) == (right_side, opponent)
+    # A right side with no filters must stay unfiltered after opening the saved link.
+    page.select_option("[data-choice=leftSide]", right_side)
+    ready(page)
+    page.locator("[data-act=compareReset][data-v=b]").click()
+    ready(page)
+    page.reload()
+    check_values(page, report(page, data, side=right_side)["team_profile"], data["team_profile"])
+    state = query(page.url)
+    assert state["side"] == right_side and not {"compareSide", "compareAgainst"} & state.keys()
+    page.select_option("[data-choice=leftSide]", "")
+    check_values(page, data["team_profile"], data["team_profile"])
+
+    current = data["scope"]["map"]
+    maps = page.locator("[data-choice=compareMap] option").evaluate_all("options => options.map(o => o.value)")
+    if len(maps) > 1:
+        other = next(m for m in maps if m != current)
+        alternate = report(page, data, map=other)
+        page.select_option("[data-choice=compareMap]", other)
+        ready(page)
+        page.reload()
+        check_values(page, data["team_profile"], alternate["team_profile"])
+        assert query(page.url)["compareMap"] == other
+        assert page.locator("[data-choice=leftMap]").input_value() == current
+        page.select_option("[data-choice=leftMap]", other)
+        check_values(page, alternate["team_profile"], alternate["team_profile"])
+        page.select_option("[data-choice=leftMap]", current)
+        check_values(page, data["team_profile"], alternate["team_profile"])
+
+
 def check_comparison(page, data):
+    opponent = page.locator("[data-choice=against] option").nth(1).get_attribute("value")
     compare = page.locator("[data-act=profileCompare]")
     compare.click()
     ready(page)
     state = query(page.url)
     assert state["compare"] == "1" and state["compareTeam"] == data["scope"]["team"]
+    assert state["compareMap"] == data["scope"]["map"]
     assert state["player"] != state["comparePlayer"]
     lineup = {p["id"]: p["profile"] for p in data["players"]}
     selection = next(pid for pid in lineup if pid not in (state["player"], state["comparePlayer"]))
@@ -176,8 +250,22 @@ def check_comparison(page, data):
     left = lineup[selection]
     check_values(page, left, lineup[state["comparePlayer"]])
 
-    # An actual opponent always played the same map, even on a one-round snapshot.
-    opponent = page.locator("[data-choice=against] option").nth(1).get_attribute("value")
+    page.select_option("[data-choice=comparePlayer]", selection)
+    check_values(page, left, left)
+    player = next(p for p in data["players"] if p["id"] == selection)
+    side = next(r["side"] for r in data["rounds"] if r["rid"] in player["rids"])
+    page.select_option("[data-choice=compareSide]", side)
+    ready(page)
+    page.reload()
+    subset = report(page, data, side=side)
+    filtered = next(p for p in subset["players"] if p["id"] == selection)
+    check_values(page, left, filtered["profile"])
+    state = query(page.url)
+    assert state["player"] == state["comparePlayer"] == selection
+    assert "side" not in state and state["compareSide"] == side
+    page.locator("[data-act=compareReset][data-v=b]").click()
+    check_values(page, left, left)
+
     team = page.locator("[data-choice=compareTeam]")
     with page.expect_response(lambda r: query(r.url).get("mode") == "profiles") as response:
         team.select_option(opponent)
@@ -207,22 +295,17 @@ def check_comparison(page, data):
     check_values(page, data["team_profile"], peer["team_profile"])
     check_radars(page, data["team_profile"], peer["team_profile"])
     page.locator("[data-act=profileView][data-v=card]").click()
-    # Only the right side has rounds against the team on the left.
     primary = data["scope"]["team"]
-    with page.expect_response(lambda r: query(r.url).get("mode") == "profiles") as filtered:
-        page.goto(page.url + "&against=" + primary)
-    ready(page)
-    assert page.locator(".comparison .empty").is_visible()
-    rounds = [r["rid"] for r in filtered.value.json()["rounds"]]
-    check_evidence(page, page.locator(".series-b .more"), rounds)
-    page.locator(".comparison [data-act=reset]").click()
-    check_values(page, data["team_profile"], peer["team_profile"])
     page.locator("[data-choice=leftTeam]").select_option(opponent)
-    check_values(page, peer["team_profile"], data["team_profile"])
+    check_values(page, peer["team_profile"], peer["team_profile"])
+    assert team.input_value() == opponent
     page.locator("[data-choice=leftTeam]").select_option(primary)
     check_values(page, data["team_profile"], peer["team_profile"])
+    team.select_option(primary)
+    check_values(page, data["team_profile"], data["team_profile"])
+    check_scopes(page, data, opponent)
     compare.click()
-    assert "compare" not in query(page.url)
+    assert not any(key.startswith("compare") for key in query(page.url))
 
 
 def exercise(page, root, english):

@@ -1,4 +1,4 @@
-# RoundScope 1.0 | VALORANT tactical scouting
+# RoundScope 1.1 | VALORANT tactical scouting
 
 [English interface](http://127.0.0.1:8765/?lang=en) · [Category 1 brief](https://cloud9.devpost.com/details/submission-specifics) · [Official rules](https://cloud9.devpost.com/rules) · [Data license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md)
 
@@ -41,7 +41,7 @@ The full selection is required for the independent comparisons below. The fallba
 
 Open [Profiles](http://127.0.0.1:8765/?lang=en&page=profiles) and switch between Player and Team. The card shows the most played agent or the most frequent five-agent lineup in the filtered sample. Expand any of the six ratings to see its three measures and select a measure to review the rounds. Each rating averages three percentiles, and overall averages all six ratings. Players are compared with player-team pairs across the snapshot. Teams are compared with other teams and themselves. Both references stay fixed when you change filters.
 
-Select **Compare** within Profiles to pick two players from the same or different teams, or two teams. Both sides use the same filters and show their own round counts. Expand a rating in **Stats** to inspect the rounds for either side. **Radar** opens side by side. Switch to **Overlay** to see both sets of scores on one chart.
+Select **Compare** within Profiles. You can select the same player or team twice to compare maps or attack and defense. Each side has its own map, side, advanced filters and round count. Changing the map clears the advanced filters for that side only. Expand a rating in **Stats** to inspect the rounds for either side. **Radar** opens side by side. Switch to **Overlay** to see both sets of scores on one chart.
 
 On the board, preview an ability and rotate directional areas. In a replay, select a cast to see an approximate area or a note on how the ability works. The cross locates the caster. Click the map to try a hypothetical placement. Area guides use PC reference values and can differ across patches. Terrain, hit detection and actual landing points remain unknown.
 

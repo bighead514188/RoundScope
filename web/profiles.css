@@ -94,6 +94,7 @@
 }
 
 /* Profile comparison. Keep each subject on the same side throughout the view. */
+#scope[hidden]+#workspace{padding-top:22px}
 .compare-mode{color:var(--mint);border-color:#32746b}
 .compare-mode[aria-pressed=true]{color:var(--text);border-color:#456171}
 .series-a{--accent:var(--mint)}
@@ -105,7 +106,7 @@
 .compare-side{justify-content:space-between}
 .compare-identity>div{min-width:0}
 .compare-side.series-b,.series-b .compare-identity{flex-direction:row-reverse;text-align:right}
-.series-b .select,.series-b .more{margin-left:auto}
+.series-b .compare-identity .select,.series-b .more{margin-left:auto}
 .series-b .textlogo{color:var(--accent);background:#413331}
 .compare-side .select{width:fit-content;max-width:100%}
 .compare-side .select select{display:block;max-width:100%;background:none;height:32px;border:0;padding:0 23px 0 0;font-size:20px;font-weight:700;text-overflow:ellipsis}
@@ -118,6 +119,21 @@
 .compare-overall small{letter-spacing:.12em}
 .compare-overall b{color:var(--accent);font:700 46px/1 var(--nums)}
 .versus{text-align:center;font:italic 800 24px/1 Brand,sans-serif;color:var(--muted)}
+.compare-scopes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--line);background:#101822}
+.compare-controls{min-width:0;padding:14px var(--inset)}
+.compare-controls+.compare-controls{border-left:1px solid var(--line)}
+.compare-fields{display:flex;align-items:center;gap:9px}
+.series-b .compare-fields{flex-direction:row-reverse}
+.compare-map{position:relative;min-width:0}
+.compare-map img{position:absolute;z-index:1;pointer-events:none;left:5px;top:5px;width:40px;height:26px;object-fit:cover;border-radius:4px}
+.compare-map select{padding-left:54px}
+.compare-fields .btn,.compare-fields select,.compare-fields .quiet{height:36px}
+.compare-fields .quiet{width:32px;flex-shrink:0}
+.compare-fields .btn:hover,.compare-fields .quiet:hover,.compare-fields .btn b{color:var(--accent)}
+.compare-controls .active-filters{margin-top:10px;gap:5px}
+.compare-controls.series-b .active-filters{justify-content:flex-end}
+.compare-controls .tag{overflow-wrap:anywhere;color:var(--accent);padding:3px 7px}
+.compare-controls.series-b .tag{background:#31281f;border-color:#634934}
 .compare-axis,.compare-detail,.compare-guide{display:grid;grid-template-columns:minmax(0,1fr) var(--center) minmax(0,1fr);align-items:center;gap:0;text-align:center;width:100%;padding-inline:var(--inset)}
 .compare-axis{min-height:54px;font-size:15px;font-weight:600}
 .compare-axis:hover,.compare-value:not(.disabled):hover{background-color:var(--hover);color:var(--text)}
@@ -146,11 +162,19 @@
 .compare-radars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-items:center;text-anchor:middle}
 .compare-radars.overlay{grid-template-columns:1fr}
 .compare-radars svg{width:min(100%,450px)}
-.compare-legend{font-size:15px;overflow-wrap:anywhere}
+.compare-legend{font-size:15px;overflow-wrap:anywhere;text-align:center}
 @media(max-width:1040px){
   .compare-mode{margin-left:auto}
   .compare-side,.compare-identity{gap:10px}
   .comparison{--inset:18px}
+  .compare-fields{gap:6px}
+  .compare-fields .btn{padding:0 9px;gap:5px}
+}
+@media(max-width:880px){
+  .compare-fields{display:grid;grid-template-columns:minmax(0,1fr) auto 32px}
+  .compare-map{grid-column:1/-1}
+  .compare-fields select{width:100%}
+  .compare-controls{padding:10px var(--inset)}
 }
 @media(max-width:740px){
   .profile-heading{display:grid;grid-template-columns:1fr auto}
@@ -179,6 +203,14 @@
   .compare-identity{max-width:100%}
   .compare-overall{display:flex;align-items:center;gap:7px}
   .compare-overall b{font-size:27px}
+  .compare-fields{grid-template-columns:1fr 32px}
+  .compare-faction{grid-column:1/-1}
+  .compare-fields .btn,.compare-fields select{font-size:12px;height:33px}
+  .compare-fields .quiet{height:33px}
+  .compare-fields .select .ico{right:7px}
+  .compare-fields select{padding-right:21px}
+  .compare-map img{width:30px;height:23px}
+  .compare-map select{padding-left:40px}
   .compare-value{font-size:16px}
   .compare-value strong,.compare-axis strong{min-width:21px;font-size:18px}
   .compare-guide span span{min-width:21px}

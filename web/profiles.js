@@ -250,8 +250,8 @@ export function profileHeading(s,d){
         ${toggle('profileSubject','player',!team,icon('profiles',17)+t('选手画像','Player'))}
         ${toggle('profileSubject','team',team,icon('users',17)+t('战队画像','Team'))}
       </div>
-      <p>${s.compare?t('双方共用筛选','Shared filters'):safe(d.rounds[0].team_name)} · ${safe(zh(s.map))} · ${side(s.side)}
-        ${s.compare?'':` · ${d.rounds.at(-1).live_start.slice(0,10)} – ${d.rounds[0].live_start.slice(0,10)}`}</p>
+      <p>${s.compare?t('左右独立筛选，可选择同一'+(team?'战队':'选手'),team?'Filter each side separately, even for the same team':'Filter each side separately, even for the same player'):
+        `${safe(d.rounds[0].team_name)} · ${safe(zh(s.map))} · ${side(s.side)} · ${d.rounds.at(-1).live_start.slice(0,10)} – ${d.rounds[0].live_start.slice(0,10)}`}</p>
       <button class="btn compare-mode" data-act="profileCompare" aria-pressed="${s.compare}">
         ${icon(s.compare?'close':'chart',16)}${s.compare?t('退出对比','Exit comparison'):t('对比','Compare')}
       </button>

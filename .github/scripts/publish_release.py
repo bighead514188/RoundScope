@@ -73,8 +73,12 @@ def notes(tag, version, marker):
 def publish(tag, commit, folder):
     current = number(tag)
     version = tag.removeprefix("v")
-    if request(f"commits/refs/tags/{tag}")["sha"] != commit:
-        raise ValueError("Tag moved after the build")
+
+    def verify_tag():
+        if request(f"commits/refs/tags/{tag}")["sha"] != commit:
+            raise ValueError("Tag moved after the build")
+
+    verify_tag()
     sums = checksums(folder, version)
     marker = f"<!-- RoundScope Windows release {commit} -->"
     release = next((r for r in releases() if r["tag_name"] == tag), None)
@@ -96,7 +100,7 @@ def publish(tag, commit, folder):
     for name, digest in sums.items():
         # A failed upload may leave an empty attachment. Only repair this build's own draft.
         if name in existing:
-            if existing[name].get("digest") == "sha256:" + digest:
+            if existing[name]["state"] == "uploaded" and existing[name].get("digest") == "sha256:" + digest:
                 continue
             request(f"releases/assets/{existing[name]['id']}", "DELETE")
         print(f"Uploading {name} ({digest})", flush=True)
@@ -108,6 +112,7 @@ def publish(tag, commit, folder):
         raise ValueError("Remote release assets do not match the verified build")
     latest = not any(number(r["tag_name"]) >= current for r in releases()
                      if not r["draft"] and not r["prerelease"] and re.fullmatch("v?" + VERSION, r["tag_name"]))
+    verify_tag()
     published = request(route, "PATCH", {"draft": False, "make_latest": "true" if latest else "false"})
     print(published["html_url"])
 

@@ -33,10 +33,22 @@ class PublishTests(unittest.TestCase):
                 assets = self.assets(tag.removeprefix("v"))
                 self.api.side_effect = [
                     {"sha": "ok"}, [self.previous], {"id": 2, "assets": []}, *([{}] * 4),
-                    assets, [self.previous], {"html_url": "test"},
+                    assets, [self.previous], {"sha": "ok"}, {"html_url": "test"},
                 ]
                 publish(tag, "ok", self.dist)
                 self.api.assert_called_with("releases/2", "PATCH", {"draft": False, "make_latest": latest})
+
+    def test_repair_interrupted_upload_and_recheck_tag_before_publication(self):
+        assets = self.assets("1.0")
+        draft = dict(tag_name="1.0", draft=True, id=2, body="<!-- RoundScope Windows release ok -->",
+                     assets=[assets[0], dict(assets[1], state="starter", id=7)])
+        self.api.side_effect = [
+            {"sha": "ok"}, [draft], None, *([{}] * 3), assets, [self.previous], {"sha": "moved"},
+        ]
+        with self.assertRaisesRegex(ValueError, "Tag moved"):
+            publish("1.0", "ok", self.dist)
+        self.api.assert_any_call("releases/assets/7", "DELETE")
+        self.assertFalse(any("PATCH" in c.args for c in self.api.call_args_list))
 
     def test_existing_publication_or_manual_draft_is_never_overwritten(self):
         self.assets("1.1")

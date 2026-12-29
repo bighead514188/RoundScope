@@ -76,6 +76,10 @@ jobs:
         run: python ../.github/scripts/stamp_version.py "$env:VERSION"
       - name: Run synthetic tests
         working-directory: source
+        # Windows can spell the user temp path with an 8.3 alias. The legacy
+        # download tests compare their temporary root with a resolved path.
+        env:
+          TMPDIR: ${{ runner.temp }}
         shell: bash
         run: |
           set -eo pipefail
@@ -116,8 +120,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
-      group: release-${{ inputs.tag || github.ref_name }}
-      cancel-in-progress: false
+      # Serialize the Latest decision across tags without dropping queued versions.
+      group: roundscope-windows-releases
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

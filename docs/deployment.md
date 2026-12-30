@@ -12,7 +12,7 @@ Mac 版未使用 Apple Developer ID 签名或公证。可在下载目录运行 `
 
 **已有完整快照**。在本机项目目录双击 `build/RoundScope.exe`，保持同目录的 `arena.duckdb` 不变。程序只读加载比赛，启动后自动打开浏览器。再次双击会尝试复用已有本地服务。无需另装 Python。需要命令行时使用 `.\build\RoundScope.exe --no-browser --port 8766`。本地构建没有代码签名。
 
-**无数据的 Windows 评审包**。在可写目录完整解压 `RoundScope-1.6-Windows.zip`。仅限符合赛事许可的团队或评审。在阅读仓库许可后执行 `Prepare.cmd` 以下载、核验并构建完整快照。也可运行 `.\RoundScope.exe --prepare`。默认源文件缓存是 `%LOCALAPPDATA%\RoundScope\stl-hackathon-2026-grid-starter`。可通过 `STL_DATA_DIR` 指向授权的现有本地缓存。已有数据库时跳过准备。之后直接双击程序。
+**无数据的 Windows 评审包**。在可写目录完整解压 `RoundScope-1.7-Windows.zip`。仅限符合赛事许可的团队或评审。在阅读仓库许可后执行 `Prepare.cmd` 以下载、核验并构建完整快照。也可运行 `.\RoundScope.exe --prepare`。默认源文件缓存是 `%LOCALAPPDATA%\RoundScope\stl-hackathon-2026-grid-starter`。可通过 `STL_DATA_DIR` 指向授权的现有本地缓存。已有数据库时跳过准备。之后直接双击程序。
 
 **从源码启动**。竞赛对照需要完整快照，命令见根目录 README。只需试用时可走以下小样本流程。
 

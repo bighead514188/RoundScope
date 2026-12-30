@@ -101,7 +101,7 @@ function header(){
   $('scope').hidden=s.compare
   if(s.compare)$('scope').replaceChildren()
   else scopeBar(d)
-  $('footer').innerHTML=`<span>ROUNDSCOPE <em>1.6</em>　 /　GRID 赛事数据 · ${s.cat.stats.series} 场系列赛</span>${btn('help','统计口径与来源 '+icon('info',14),'quiet')}`
+  $('footer').innerHTML=`<span>ROUNDSCOPE <em>1.7</em>　 /　GRID 赛事数据 · ${s.cat.stats.series} 场系列赛</span>${btn('help','统计口径与来源 '+icon('info',14),'quiet')}`
   document.querySelector('[data-act="export"]').disabled=!d?.n
 }
 function scopeBar(d){
@@ -257,7 +257,7 @@ function evidenceDialog(ev,which=0){
   else{dialog.querySelector('.body').innerHTML=html;dialog.scrollTop=0}
   evIndex=ev
 }
-async function showRound(rid){
+async function showRound(rid,at=null){
   const id=++replayId
   const point=dialog.open&&dialog.classList.contains('evidence')?evIndex?.points?.find(p=>p.rid===rid):null
   modal('回合复盘',empty('载入回合时间切片…'),'replaydialog',dialog.open)
@@ -268,7 +268,18 @@ async function showRound(rid){
       dialog.querySelector('.body').innerHTML=reviewMarkup(record,s.cat)+editor(key)
       activate(record,position)
     }
-    render(data,rid,point)
+    let target=point
+    if(Number.isSafeInteger(at)){
+      const query=new URLSearchParams(location.search)
+      const event=data.events.find(e=>e.kind==='player-used-ability'&&e.phase===query.get('phase')&&
+        e.elapsed_ms===at&&e.target_id===query.get('event')&&data.players.some(p=>
+          p.player_id===e.actor_id&&p.team_id===data.round.team_id&&p.agent===query.get('agent')))
+      if(event){
+        const actor=data.players.find(p=>p.player_id===event.actor_id)
+        target={t:at,name:actor.player_name,phase:event.phase,ability:event.target_id}
+      }else target={t:Math.max(0,Math.min(data.round.duration_ms,at))}
+    }
+    render(data,rid,target)
     coach=mountCoach(dialog,rid,data,render,(rid,signal)=>api('replay',{rid},signal))
   }catch(e){if(id===replayId)dialog.querySelector('.body').innerHTML=empty(e.message)}
 }
@@ -295,7 +306,7 @@ function help(){
   modal('分析口径与使用说明',`<h3>01　选择研究对象</h3><p>当前战队即分析主体。切换战队和地图后可选攻防、对手、版本、装备档、阵容和系列赛。点击指标查看证据回合。图中的趋势线对应近期最多 12 个有相关样本的地图局。</p>
     <h3>02　解读地图</h3><p>热图是施法者释放位置密度，无法直接确定技能落点。区域取 18 米内最近地图标注，跨墙和高低差可能造成偏差。开局从屏障落下计时。时间窗左闭右开，分母为进入该时段的匹配出场回合，缺少坐标的事件也参与次数统计。</p>
     <h3>03　回合证据</h3><p>首杀率以发生敌我击杀的回合为分母。开局持有武器不等于购买。有效位置来自片首可用的最近坐标，重复坐标不会重置时间。复盘中 ≈ 表示参考前后观测推算的站位，可关闭。估算不参与统计。死亡或缺乏可靠依据时隐藏。</p>
-    <h3>04　使用范围</h3><p>RoundScope 1.6 · 仅用于 Sky's The Limit 赛事项目与授权评审。比赛数据 © GRID eSports GmbH、Riot Games, Inc.。补充及索引 © Cloud9 Esports, Inc.。地图与英雄素材来自 Valorant-API，队标用于标识参赛队伍。</p>
+    <h3>04　使用范围</h3><p>RoundScope 1.7 · 仅用于 Sky's The Limit 赛事项目与授权评审。比赛数据 © GRID eSports GmbH、Riot Games, Inc.。补充及索引 © Cloud9 Esports, Inc.。地图与英雄素材来自 Valorant-API，队标用于标识参赛队伍。</p>
     <p>RoundScope was created under Riot Games’ “Legal Jibber Jabber” policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>`)
 }
 function briefMarkup(){
@@ -305,7 +316,7 @@ function briefMarkup(){
   const a=d.openings[0],b=d.intelligence.pairs[0],x=d.intelligence.tendencies[0]
   const saved=d.rounds.filter(r=>readMark(r.rid)!=null)
   const ref=(ids=[])=>[...ids].reverse().slice(0,3).map(id=>{const r=rowsById.get(id);return safe(r.series_id+' · '+r.opponent_name+' · R'+r.round_no)}).join('　/　')||'—'
-  const html=`<div class="brief"><small class="brief-title">ROUNDSCOPE　/　SCOUTING REPORT　1.6</small>
+  const html=`<div class="brief"><small class="brief-title">ROUNDSCOPE　/　SCOUTING REPORT　1.7</small>
    <h2>${safe(currentTeam().name)} · ${zh(s.map)} · ${side(s.side)}</h2>
    <p>${d.rounds.at(-1).live_start.slice(0,10)} 至 ${d.rounds[0].live_start.slice(0,10)} · ${d.series} 场系列赛 · ${d.n} 回合</p>
    <p>${safe([s.against&&d.rounds[0].opponent_name,s.patch,s.buy&&buyNames[s.buy],s.weapon&&zh(s.weapon),s.series,s.composition&&s.composition.split('+').map(zh).join(' + ')].filter(Boolean).join(' / '))}</p>
@@ -502,9 +513,10 @@ window.addEventListener('popstate',()=>{
 async function start(){
   try{
     s.cat=await api('catalog')
-    const rid=new URLSearchParams(location.search).get('rid')
+    const deepLink=new URLSearchParams(location.search)
+    const rid=deepLink.get('rid')
     restore();header();await load(false)
-    if(s.page==='replay'&&s.report?.rounds.some(r=>r.rid===rid))showRound(rid)
+    if(s.page==='replay'&&s.report?.rounds.some(r=>r.rid===rid))showRound(rid,Number(deepLink.get('at_ms')))
   }catch{ $('workspace').innerHTML=`<div class="zero box">比赛索引载入失败，请检查服务。${btn('home','重新载入','btn')}</div>` }
 }
 if(english)await import('./english.js')

@@ -16,6 +16,7 @@ from urllib.parse import parse_qsl, urlsplit
 import orjson
 
 from .prep import prepare
+from .routes import evaluate, routes
 from .clips import clips
 from .counter import counter
 from .exposure import exposure
@@ -119,6 +120,7 @@ def create_app(scout, web=ROOT / "web", password="", limit=4, coach=None, *, des
         "/api/exposure": exposure,
         "/api/counter": counter,
         "/api/clips": clips,
+        "/api/routes": routes,
     }
 
     def dispatch(path, query):
@@ -180,7 +182,9 @@ def create_app(scout, web=ROOT / "web", password="", limit=4, coach=None, *, des
         navigation = path == "/" and env.get("HTTP_SEC_FETCH_MODE") == "navigate"
         if not navigation and env.get("HTTP_SEC_FETCH_SITE") in ("cross-site", "same-site"):
             return error(403, "Cross-origin request")
-        if path in ("/api/coach", "/api/coach/test", "/api/coach/counter"):
+        route_check = path == "/api/routes/evaluate"
+        if route_check or path in ("/api/coach", "/api/coach/test", "/api/coach/counter"):
+            invalid = "Invalid route request" if route_check else "Invalid coach request"
             if method != "POST":
                 return error(405, "POST required", [("Allow", "POST")])
             if env.get("CONTENT_TYPE", "").split(";")[0].strip().lower() != JSON:
@@ -192,8 +196,19 @@ def create_app(scout, web=ROOT / "web", password="", limit=4, coach=None, *, des
             try:
                 size = int(env.get("CONTENT_LENGTH") or 0)
                 if not 0 < size <= COACH_BODY_LIMIT or env.get("QUERY_STRING"):
-                    return error(400, "Invalid coach request")
+                    return error(400, invalid)
                 payload = orjson.loads(env["wsgi.input"].read(size))
+                if route_check:
+                    if (not isinstance(payload, dict) or set(payload) != {"scope", "paths", "radius"}
+                            or not isinstance(payload["scope"], dict)):
+                        raise ValueError
+                    if not slots.acquire(blocking=False):
+                        return error(503, "Busy", [("Retry-After", "1")])
+                    try:
+                        report = evaluate(scout, payload["scope"], payload["paths"], payload["radius"])
+                        return respond(200, orjson.dumps(report))
+                    finally:
+                        slots.release()
                 report = _coach_request(coach, payload, path.endswith("/test"),
                                         desktop_api and _custom_allowed(env), pregame=path.endswith("/counter"))
                 return respond(200, orjson.dumps(report))
@@ -205,9 +220,9 @@ def create_app(scout, web=ROOT / "web", password="", limit=4, coach=None, *, des
             except KeyError:
                 return error(404, "Unknown round")
             except ValueError:
-                return error(400, "Invalid coach request")
+                return error(400, invalid)
             except Exception:
-                logging.error("Coach request failed")
+                logging.error("Analysis request failed")
                 return error(500, "Internal server error")
         if method not in ("GET", "HEAD"):
             return error(405, "Read only", [("Allow", "GET, HEAD")])
@@ -268,7 +283,7 @@ def main(desktop=False):
                         return
             except OSError:
                 pass
-    print(f"RoundScope 1.7   |   Loading {args.db.name} ...", flush=True)
+    print(f"RoundScope 2.0   |   Loading {args.db.name} ...", flush=True)
     scout = Scout(args.db)
     try:
         app = create_app(scout, password=password, desktop_api=args.host in LOOPBACK)

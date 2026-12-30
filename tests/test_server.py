@@ -4,7 +4,7 @@ import os
 import sys
 import unittest
 from contextlib import redirect_stderr
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
@@ -66,6 +66,30 @@ class ServerTests(unittest.TestCase):
             status, _, body = self.get("/api/report")
         self.assertEqual(status, 500)
         self.assertNotIn(b"secret", body)
+
+    def test_route_analysis_is_bounded_and_origin_checked(self):
+        url = "/api/routes/evaluate"
+        payload = dict(scope={"team": "1"}, paths={"A": [[0, 0], [1, 1]]}, radius=6)
+
+        def post(data, **headers):
+            raw = json.dumps(data).encode()
+            env = {"wsgi.input": BytesIO(raw), "CONTENT_LENGTH": str(len(raw)),
+                   "REQUEST_METHOD": "POST", "CONTENT_TYPE": "application/json"}
+            return self.get(url, **(env | headers))
+
+        with patch("scout.server.evaluate") as evaluate:
+            self.assertEqual(self.get(url)[0], 405)
+            self.assertEqual(post(payload, HTTP_ORIGIN="https://elsewhere.example")[0], 403)
+            self.assertEqual(post(payload, CONTENT_TYPE="text/plain")[0], 415)
+            self.assertEqual(post(payload, CONTENT_LENGTH="8193")[0], 400)
+            self.assertEqual(post(payload | {"scope": []})[0], 400)
+            self.assertEqual(post(payload | {"unknown": True})[0], 400)
+            evaluate.assert_not_called()
+            evaluate.side_effect = lambda *args: {"busy": self.get("/api/catalog")[0]}
+            status, headers, body = post(payload)
+            self.assertEqual((status, headers["Cache-Control"], json.loads(body)), (200, "no-store", {"busy": 503}))
+            evaluate.assert_called_once_with(self.scout, payload["scope"], payload["paths"], payload["radius"])
+            self.assertEqual(self.get("/api/catalog")[0], 200)
 
     def test_limit(self):
         self.scout.report.side_effect = lambda _: {"busy": self.get("/api/catalog")[0]}

@@ -18,6 +18,7 @@ const views={
   exposure:{label:t('己方战术暴露检测','Self-scouting'),keys:['composition']},
   counter:{label:t('AI 反制战术','Counterplay'),keys:['card','composition']},
   clips:{label:t('智能录像精选','Smart clips'),keys:['card']},
+  routes:{label:t('战术路线风险评估','Route risk'),keys:['window']},
 }
 let catalog,scope,controller,view,options
 const state=()=>({...scope,...(view==='prep'?{}:{view}),...options})

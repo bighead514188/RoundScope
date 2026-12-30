@@ -11,7 +11,23 @@ const results=$('results')
 const title=t('赛前情报中心','Match preparation')
 document.documentElement.lang=english?'en':'zh-CN'
 document.title='RoundScope · '+title
-let catalog,scope,controller
+const views={
+  prep:{label:t('赛前简报','Brief'),keys:[]},
+  atlas:{label:t('哨兵道具布防图','Sentinel setups'),keys:['window','hero','ability','caster']},
+}
+let catalog,scope,controller,view,options
+const state=()=>({...scope,...(view==='prep'?{}:{view}),...options})
+function navigation(){
+  $('views').innerHTML=Object.entries(views).map(([id,v])=>
+    `<a data-view="${id}" aria-current="${view===id?'page':'false'}" href="${safe(link('/prep.html',{...scope,view:id}))}">${v.label}</a>`
+  ).join('')
+}
+$('views').onclick=e=>{
+  const a=e.target.closest('[data-view]')
+  if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
+  e.preventDefault()
+  if(view!==a.dataset.view)render({...scope,view:a.dataset.view},true)
+}
 const team=id=>catalog.teams.find(a=>a.id===id)
 
 async function api(path,params,signal){
@@ -45,7 +61,7 @@ function filters(){
   $('board').textContent=t('战术板','Board')
   $('board').href=link('/board.html',{map,back:location.pathname+location.search})
   $('lang').textContent=english?'中文':'EN'
-  $('lang').href=link('/prep.html',{...scope,lang:english?'zh':'en'})
+  $('lang').href=link('/prep.html',{...state(),lang:english?'zh':'en'})
 }
 
 function banner(d){
@@ -83,6 +99,11 @@ function brief(d){
     const button=e.target.closest('[data-prep]')
     if(!button)return
     const card=d.cards[Number(button.dataset.index)]
+    if(button.dataset.prep==='atlas'){
+      const {window,hero,ability}=card.map_params
+      render({...scope,view:'atlas',window:window==='prep'?'prep':'early',hero,ability},true)
+      return
+    }
     if(button.dataset.prep==='map'){
       location.href=link('/',{page:'map',team:scope.opponent,map:scope.map,side:d.side,patch:scope.patch,...card.map_params})
       return
@@ -97,17 +118,27 @@ async function render(q,push=false){
   controller=new AbortController()
   const {signal}=controller
   scope=normalize(q)
-  history[push?'pushState':'replaceState'](null,'',link('/prep.html',scope))
+  view=Object.hasOwn(views,q.view)?q.view:'prep'
+  options=Object.fromEntries(views[view].keys.filter(k=>q[k]).map(k=>[k,q[k]]))
+  history[push?'pushState':'replaceState'](null,'',link('/prep.html',state()))
+  navigation()
   dialog.close()
   filters()
   $('match').replaceChildren()
   results.onclick=null
   results.innerHTML=empty(t('正在核对回合…','Checking rounds…'))
   try{
-    const data=await api('prep',scope,signal)
+    const [data,module]=await Promise.all([
+      api(view,{...scope,...options},signal),
+      view==='prep'?null:import(`./${view}.js`)
+    ])
     if(signal.aborted)return
     banner(data)
-    brief(data)
+    if(view==='prep')return brief(data)
+    const root=document.createElement('div')
+    results.replaceChildren(root)
+    const change=patch=>{if(!signal.aborted)render({...state(),...patch},true)}
+    module[view](root,data,{scope,filters:options,evidence,change,catalog,signal})
   }catch(error){
     if(!signal.aborted)failure(error)
   }
@@ -115,21 +146,25 @@ async function render(q,push=false){
 
 function failure(error){
   console.error(error)
-  results.innerHTML=empty(t('载入失败，请检查服务并刷新。','Check the server and refresh.'))
+  results.innerHTML=empty(t('载入失败，请检查服务或重置筛选。','Check the server or reset filters.'))+
+    `<a class="btn" href="${safe(link('/prep.html',{...scope,view}))}">${t('重置筛选','Reset filters')}</a>`
 }
 const query=()=>Object.fromEntries(new URLSearchParams(location.search))
 $('filters').onchange=e=>{
   const key=e.target.dataset.choice,value=e.target.value
-  const q={...scope,[key]:value}
+  const q={...scope,view,[key]:value}
   if(q.team===q.opponent)q[key==='team'?'opponent':'team']=scope[key]
   if(key==='map'||key==='opponent'||q.opponent!==scope.opponent)q.patch=''
   render(q,true)
 }
 $('filters').onclick=e=>{
-  if(e.target.closest('#swap'))render({...scope,team:scope.opponent,opponent:scope.team,
+  if(e.target.closest('#swap'))render({...scope,view,team:scope.opponent,opponent:scope.team,
     side:scope.side==='attacker'?'defender':'attacker'},true)
 }
-window.onpopstate=()=>render(query())
+window.onpopstate=()=>{
+  if((query().lang==='en')!==english)location.reload()
+  else render(query())
+}
 try{
   catalog=await api('catalog',{})
   if(catalog.teams.length<2)results.innerHTML=empty(t('需要至少两支战队的比赛数据。','Add matches for at least two teams.'))

@@ -14,7 +14,7 @@ export function filterLabels(s,map){
   return Object.entries(labels).filter(([key])=>s[key])
 }
 export const windows = {opening:'前 20 秒',early:'0 – 10 秒',early_full:'前 10 秒 · 排除短回合',late:'10 – 20 秒',middle:'20 – 40 秒',end:'40 秒后',round:'整回合',prep:'准备阶段'}
-export const eventTime=point=>point.phase==='buy'?'准备期':(point.t/1000).toFixed(1)+'s'
+export const eventTime=point=>point.phase==='buy'?(english?'Pre-round':'准备期'):(point.t/1000).toFixed(1)+'s'
 export function zone(s){
   if(english)return safe(s==='未分区'?'Unassigned':s)
   return safe((s||'').replace(/Attacker Side Spawn/g,'进攻方出生点').replace(/Defender Side Spawn/g,'防守方出生点')

@@ -45,3 +45,10 @@ a:hover{color:var(--mint)}
   #match:not(:empty){background:white;padding:10px;border:none}
   .prep-team small{color:var(--muted)}
 }
+#views{display:flex;gap:10px 24px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:16px 0 20px}
+#views a{display:flex;padding:10px 0;color:var(--muted);font-weight:600;border-bottom:3px solid transparent}
+#views a[aria-current=page],#views a:hover{color:var(--mint);border-color:var(--mint)}
+@media(max-width:640px){
+  #views{gap:0 16px}
+  #views a{font-size:13px}
+}

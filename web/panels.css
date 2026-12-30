@@ -340,7 +340,7 @@ dialog::backdrop{background:#030810b8;backdrop-filter:blur(5px)}
 }
 .prep-link{color:var(--mint);text-decoration:none;white-space:nowrap;display:flex;align-items:center;justify-content:center;font-weight:600}
 .prep-link:hover{text-decoration:underline}
-@media(min-width:931px) and (max-width:1490px){
+@media(min-width:931px) and (max-width:1570px){
   #top nav button>.ico{display:none}
   #top nav{gap:1.1vw}
   #top .actions .solid span{display:none}

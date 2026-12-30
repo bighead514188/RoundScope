@@ -8,11 +8,11 @@ export function radar(name,marks,replay=false){
   const areas=(callouts[name]||[]).filter(p=>!p.site).map(p=>`<b style="left:${p.x*100}%;top:${p.y*100}%">${safe(english?p.en:p.zh)}</b>`).join('')
   const url=callouts[name]?`/art/tactical/${safe(name)}.svg`:`/art/maps/${safe(name)}.png`
   return `<div class="radar ${replay?'review-map':''}" id="${replay?'replay-map':'main-map'}">
-    <div class="plot"><img src="${url}" draggable="false" alt="${safe(zh(name))} 地图"><canvas width="640" height="640"></canvas>
+    <div class="plot"><img src="${url}" draggable="false" alt="${safe(zh(name))} ${english?"map":"地图"}"><canvas width="640" height="640"></canvas>
     <div class="labels">${labels}${areas}</div><div class="pieces"></div></div>
     <div class="ticks"></div>
-    <div class="zoom">${btn('zoom',glyph('pin',16),'','names',english?'Area labels · Zoom for more':'点位名称 · 放大查看更多')}${[['add','放大'],['minus','缩小'],['reset','还原视角']].map(([k,v])=>btn('zoom',icon(k,16),'',k,v)).join('')}</div>
-    ${replay?'':`<div class="gradient"><span>低</span><i></i><span>高</span></div>`}
+    <div class="zoom">${btn('zoom',glyph('pin',16),'','names',english?'Area labels · Zoom for more':'点位名称 · 放大查看更多')}${[['add',english?'Zoom in':'放大'],['minus',english?'Zoom out':'缩小'],['reset',english?'Reset view':'还原视角']].map(([k,v])=>btn('zoom',icon(k,16),'',k,v)).join('')}</div>
+    ${replay?'':`<div class="gradient"><span>${english?'Low':'低'}</span><i></i><span>${english?'High':'高'}</span></div>`}
   </div>`
 }
 
@@ -67,7 +67,7 @@ export function plot(el,dots,mode,open){
     const points=near(e),p=points[0]
     tip.hidden=!p
     if(!p)return
-    tip.innerHTML=`<strong>${zone(p.zone)} · 附近 ${points.length} 个点</strong><br>${safe(p.name)}　${safe(zh(p.ability))}　${eventTime(p)}<br><small>点击查看关联回合</small>`
+    tip.innerHTML=`<strong>${zone(p.zone)} · ${english?`${points.length} nearby`:`附近 ${points.length} 个点`}</strong><br>${safe(p.name)}　${safe(zh(p.ability))}　${eventTime(p)}<br><small>${english?'Click to review rounds':'点击查看关联回合'}</small>`
     tip.style.left=Math.min(innerWidth-260,e.clientX+14)+'px'
     tip.style.top=Math.min(innerHeight-112,e.clientY+14)+'px'
   }

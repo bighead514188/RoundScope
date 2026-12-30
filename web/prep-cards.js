@@ -51,6 +51,7 @@ function cardView(card,index,rounds){
     ${series===1?`<small class="prep-caution">${icon('info',14)}${t('仅在一场系列赛中出现，建议结合更多比赛复核。','Seen in one series. Check more matches before committing.')}</small>`:''}
     <div class="prep-card-actions">
       ${button('map','map',t('查看地图','View map'),Object.keys(params).length)}
+      ${card.kind==='setup'?button('atlas','cross',t('查布防','Inspect setup'),true):''}
       ${button('hits','replay',hitsLabel,rids.length)}
       ${button('exceptions','list',exceptionsLabel,counter_rids.length)}
     </div>

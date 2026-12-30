@@ -99,7 +99,7 @@ def validate(db):
             raise ValueError(problem)
 
 
-def build(root: Path, series_ids, output: Path, step_ms=1000, max_age_ms=2000):
+def build(root: Path, series_ids, output: Path, step_ms=1000, max_age_ms=2000, *, progress=None):
     if step_ms <= 0 or max_age_ms < 0:
         raise ValueError("step_ms must be positive and max_age_ms non-negative")
     if output.suffix != ".duckdb":
@@ -115,9 +115,11 @@ def build(root: Path, series_ids, output: Path, step_ms=1000, max_age_ms=2000):
             db.execute("SET TimeZone = 'UTC'")
             db.execute((PACKAGE / "schema.sql").read_text(encoding="utf-8"))
             db.execute("INSERT INTO settings VALUES (?, ?)", [step_ms, max_age_ms])
-            for sid in ids:
+            for index, sid in enumerate(ids, 1):
                 for tables in parse_series(root, sid):
                     insert_batch(db, tables)
+                if progress:
+                    progress(index, len(ids))
             check_scores(db, root / "meta" / "games.csv")
             db.execute((PACKAGE / "timeline.sql").read_text(encoding="utf-8"))
             db.execute((PACKAGE / "metrics.sql").read_text(encoding="utf-8"))

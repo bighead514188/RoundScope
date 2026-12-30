@@ -23,6 +23,10 @@ on:
       - '.github/workflows/windows-release.yml'
       - '.github/scripts/**'
       - 'tools/package_*.py'
+      - 'desktop.py'
+      - 'scout/launcher*.py'
+      - 'scout/desktop_update.py'
+      - 'scout/release_update.py'
 
 permissions:
   contents: read

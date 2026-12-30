@@ -17,10 +17,10 @@ Open [Match prep](http://127.0.0.1:8765/prep.html?lang=en). Choose our team, opp
 ## Start the Windows build
 
 1. Extract the entire Windows zip into a writable directory. The application uses a local browser and a read-only DuckDB snapshot. Python is bundled. The build is unsigned.
-2. Only use the data if authorized for this hackathon. If the directory already contains `arena.duckdb`, launch `RoundScope.exe`. Otherwise read the data license and run `Prepare.cmd`. This fetches the selected competition files and builds a local snapshot. Allow several minutes for the initial download and validation. The executable and source archives contain no match database or event files.
+2. Only use the data if authorized for this hackathon. Launch `RoundScope.exe`. If there is no adjacent `arena.duckdb`, read the data license, confirm authorization and select **下载并准备数据** in the launcher. This fetches the selected competition files and builds a local snapshot. Allow several minutes for the initial download and validation. The executable and source archives contain no match database or event files.
 3. To reuse an authorized local source repository, set `STL_DATA_DIR` to its root before preparation. Otherwise the packaged build caches the source files in `%LOCALAPPDATA%\RoundScope\stl-hackathon-2026-grid-starter`. Source builds default to an adjacent repository.
-4. Select **EN** in the header or open [the English view](http://127.0.0.1:8765/?lang=en). Keep the console open while reviewing. Ctrl+C stops the service. For a different port run `.\RoundScope.exe --no-browser --port 8766`.
-5. Launch the executable directly on subsequent visits. It reads the adjacent snapshot without downloading additional assets. Running `--prepare` reuses an existing snapshot. To refresh, choose a new build directory and preserve the previous snapshot until the new one has been verified.
+4. Select **EN** in the header or open [the English view](http://127.0.0.1:8765/?lang=en). Keep the launcher open while reviewing. Select **退出** to stop the service. For a different port run `.\RoundScope.exe --no-browser --port 8766`.
+5. Launch the executable directly on subsequent visits. It reads the adjacent snapshot without downloading additional assets. The launcher checks GitHub Releases at startup. Select **更新到最新版** when offered to verify and install the new program while preserving the snapshot. To refresh, choose a new build directory and preserve the previous snapshot until the new one has been verified.
 
 ## Reproduce from source
 

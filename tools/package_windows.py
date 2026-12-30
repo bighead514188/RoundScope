@@ -11,11 +11,11 @@ def build(name="RoundScope"):
     if sys.platform != "win32":
         raise SystemExit("Run this script on Windows")
     OUT.mkdir(exist_ok=True)
-    args = [sys.executable, "-m", "PyInstaller", "--onefile", "--noconfirm", "--name", name,
+    args = [sys.executable, "-m", "PyInstaller", "--onefile", "--windowed", "--noconfirm", "--name", name,
             "--specpath", str(OUT / "spec"), "--distpath", str(OUT), "--workpath", str(OUT / "pywork"),
             "--paths", str(ROOT), "--copy-metadata", "duckdb", "--hidden-import", "_duckdb",
             "--copy-metadata", "waitress", "--collect-data", "tzdata", "--log-level", "WARN"]
-    for package in ("matplotlib", "pandas", "numpy", "IPython", "tkinter", "PIL", "playwright"):
+    for package in ("matplotlib", "pandas", "numpy", "IPython", "PIL", "playwright"):
         args += ["--exclude-module", package]
     for f in (ROOT / "web").rglob("*"):
         if f.is_file() and f.suffix in {".woff2", ".js", ".css", ".html", ".svg", ".png"}:

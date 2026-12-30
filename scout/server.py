@@ -253,7 +253,8 @@ def create_app(scout, web=ROOT / "web", password="", limit=4, coach=None, *, des
 
 
 def main(desktop=False):
-    directory = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else ROOT / "build"
+    from .desktop_update import directory as desktop_directory
+    directory = desktop_directory() if desktop else ROOT / "build"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, default=directory / "arena.duckdb")
     parser.add_argument("--host", default="127.0.0.1")

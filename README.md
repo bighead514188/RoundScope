@@ -14,13 +14,15 @@ RoundScope 让教练从队伍习惯直接跳到原回合。支持敌队侦察、
 
 打开[最新正式版](https://github.com/bighead514188/RoundScope/releases/latest)或[历史版本](https://github.com/bighead514188/RoundScope/releases)。按设备选择压缩包，完整解压到可写目录。Mac 用户可在「苹果菜单 → 关于本机」查看芯片。
 
-| 设备 | 下载文件的结尾 | 已有 `arena.duckdb` 时双击 |
+| 设备 | 下载文件的结尾 | 图形版启动程序 |
 | --- | --- | --- |
 | Windows x64 | `-Windows.zip` | `RoundScope.exe` |
-| Mac，Apple 芯片（M 系列） | `-macOS-arm64.zip` | `Start.command` |
-| Mac，Intel 处理器 | `-macOS-x86_64.zip` | `Start.command` |
+| Mac，Apple 芯片（M 系列） | `-macOS-arm64.zip` | `RoundScope.app` |
+| Mac，Intel 处理器 | `-macOS-x86_64.zip` | `RoundScope.app` |
 
-发行包内置 Python，不含比赛数据。将兼容的 `arena.duckdb` 放在启动程序同一目录。首次准备数据前请阅读[授权和部署说明](docs/deployment.md)。Windows 用户仅更新程序时也可单独下载 `RoundScope.exe`。
+发行包内置 Python，不含比赛数据。已有兼容的 `arena.duckdb` 时，将其放在启动程序旁。首次准备数据前请阅读[授权和部署说明](docs/deployment.md)。获授权后可在启动窗口中确认许可，查看下载、建库和载入进度。使用工作台时请保持窗口打开。
+
+启动器会检查 GitHub 最新正式版。发现新版时，点击「更新到最新版」即可下载、校验并重启，保留本地比赛数据库。**2.0 及更早的发行包**仍使用原有启动脚本，需要在首个图形版发布后手动下载一次。
 
 ## 直接使用
 

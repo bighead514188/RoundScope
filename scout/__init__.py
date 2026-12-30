@@ -1,1 +1,3 @@
-"""RoundScope 2.0 – local VALORANT match analysis."""
+"""RoundScope – local VALORANT match analysis."""
+
+__version__ = "2.0"

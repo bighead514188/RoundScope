@@ -1,6 +1,6 @@
 """Fetch the competition sample: Cloud9 VCT Americas and Cloud9 GC NA series."""
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import argparse
 import os
 from pathlib import Path
@@ -14,23 +14,35 @@ else:
     from fetch_sample import PROJECT, fetch, INDEX
 
 
-def select_series(root, circuit):
+def select_series(root, circuit, *, progress=None, cancel=None):
     root = root.resolve()
-    with fetch(root, INDEX).open(encoding="utf-8-sig") as f:
+    def get(name):
+        return fetch(root, name, cancel=cancel) if cancel is not None else fetch(root, name)
+
+    with get(INDEX).open(encoding="utf-8-sig") as f:
         series = [row["series_id"] for row in csv.DictReader(f)
                   if any(name in {"Cloud9", "Cloud9 GC"} for name in row["teams"].split(" vs "))
                   or (circuit and row["event"].startswith(("VCT Americas - ", "VALORANT Masters - Masters Toronto")))]
     if not series or not all(s.isdecimal() for s in series):
         raise ValueError("Unexpected series index")
-    fetch(root, "LICENSE.md")
-    fetch(root, "meta/games.csv")
+    get("LICENSE.md")
+    get("meta/games.csv")
 
     def pair(sid):
-        fetch(root, f"val/events_{sid}_grid.jsonl.zst")
-        fetch(root, f"val-ability-supplements/{sid}.jsonl.zst")
+        get(f"val/events_{sid}_grid.jsonl.zst")
+        get(f"val-ability-supplements/{sid}.jsonl.zst")
 
     with ThreadPoolExecutor(5) as pool:
-        list(pool.map(pair, series))
+        futures = [pool.submit(pair, sid) for sid in series]
+        try:
+            for index, future in enumerate(as_completed(futures), 1):
+                future.result()
+                if progress:
+                    progress(index, len(series))
+        except Exception:
+            for future in futures:
+                future.cancel()
+            raise
     print("Ready:", len(series), "series")
     return series
 

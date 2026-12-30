@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from publish_release import MAC_MANIFEST, publish
 
@@ -16,7 +17,7 @@ class PublishTests(unittest.TestCase):
         self.api = self.enterContext(patch("publish_release.request"))
         self.previous = dict(id=1, tag_name="1.1", draft=False, prerelease=False, body=None)
 
-    def assets(self, version):
+    def assets(self, version, gui=False):
         names = ["RoundScope.exe", f"RoundScope-{version}-Windows.zip", f"RoundScope-{version}-Source.zip"]
         manifest = ""
         for name in names:
@@ -28,8 +29,10 @@ class PublishTests(unittest.TestCase):
         mac_manifest = ""
         for arch in ("arm64", "x86_64"):
             name = f"RoundScope-{version}-macOS-{arch}.zip"
-            data = name.encode()
-            (self.dist / name).write_bytes(data)
+            with ZipFile(self.dist / name, "w") as archive:
+                binary = "RoundScope.app/Contents/MacOS/RoundScope" if gui else "RoundScope"
+                archive.writestr("RoundScope/" + binary, arch.encode())
+            data = (self.dist / name).read_bytes()
             names.append(name)
             mac_manifest += f"{sha256(data).hexdigest()}  {name}\n"
         (self.dist / MAC_MANIFEST).write_bytes(mac_manifest.encode())
@@ -39,13 +42,19 @@ class PublishTests(unittest.TestCase):
     def test_backfill_keeps_latest_and_newer_tag_promotes(self):
         for tag, latest in [("1.0", "false"), ("v1.10.0", "true")]:
             with self.subTest(tag=tag):
-                assets = self.assets(tag.removeprefix("v"))
+                gui = tag.startswith("v")
+                assets = self.assets(tag.removeprefix("v"), gui=gui)
+                self.api.reset_mock()
                 self.api.side_effect = [
                     {"sha": "ok"}, [self.previous], {"id": 2, "assets": []}, *([{}] * len(assets)),
                     assets, [self.previous], {"sha": "ok"}, {"html_url": "test"},
                 ]
                 publish(tag, "ok", self.dist)
                 self.api.assert_called_with("releases/2", "PATCH", {"draft": False, "make_latest": latest})
+                body = self.api.call_args_list[2].args[2]["body"]
+                self.assertEqual("RoundScope.app" in body, gui)
+                self.assertEqual("Prepare.cmd" in body, not gui)
+                self.assertEqual("Start.command" in body, not gui)
 
     def test_repair_interrupted_upload_and_recheck_tag_before_publication(self):
         assets = self.assets("1.0")
@@ -71,7 +80,8 @@ class PublishTests(unittest.TestCase):
     def test_mac_backfill_preserves_existing_files_notes_and_latest(self):
         assets = self.assets("1.1")
         release = dict(self.previous, html_url="test", assets=assets[:5])
-        (self.dist / assets[4]["name"]).write_bytes(b"another build")
+        with ZipFile(self.dist / assets[4]["name"], "a") as archive:
+            archive.writestr("RoundScope/START-HERE.txt", "another build")
         self.api.side_effect = [
             {"sha": "ok"}, [release], {}, {}, assets, {"sha": "ok"},
             {"body": "## Windows x64\n\nOriginal\n\n## Changelog\n\nText"}, {},

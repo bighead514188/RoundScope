@@ -1,8 +1,18 @@
-# RoundScope 1.7 | VALORANT tactical scouting
+# RoundScope 2.0 | VALORANT tactical scouting
 
 [English interface](http://127.0.0.1:8765/?lang=en) · [Category 1 brief](https://cloud9.devpost.com/details/submission-specifics) · [Official rules](https://cloud9.devpost.com/rules) · [Data license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md)
 
 RoundScope helps coaches decide which rounds to review before a match. It ranks unusual opening utility, locates the caster on the map, surfaces contrary examples and reconstructs play from time-stamped events. The same workflow supports opponent scouting and self-scouting. Cloud9 and Cloud9 GC have separate team IDs.
+
+## A match-prep walkthrough
+
+Open [Match prep](http://127.0.0.1:8765/prep.html?lang=en). Choose our team, opponent, map, our side and patch. The opponent sample covers their games against all teams on the opposite side.
+
+1. Inspect a brief card, its eligible denominator and exceptions. Check **Sentinel setups** for repeat caster zones and combinations, or **Sniper threats** to compare starting Operator holders across time windows. Neither view establishes a landing point or a sightline.
+2. Use **Self-scouting** to check if a pattern discovered in earlier series still appears in our latest independent series. Small samples stay marked for review.
+3. Use **Counterplay** to adapt a three-step drill to our lineup. The coach can use either rule plan offline or request AI calls. Send the selected plan to a new editable board.
+4. Check **Smart clips** for typical rounds, wins, losses and contrary examples. Watch the 2D replay or sync a local recording to the barrier drop. The browser reads the file locally.
+5. Draw two routes under **Route risk**. Compare unique rounds with nearby observations on the same sample. Adjust the radius, inspect individual segments and open the supporting rounds. The measure does not predict deaths or account for walls.
 
 ## Start the Windows build
 

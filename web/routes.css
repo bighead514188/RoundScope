@@ -1,0 +1,59 @@
+.route-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:var(--gap);align-items:start}
+.route-editor,.route-result{min-width:0}
+.route-editor{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:18px}
+.route-editor>small{display:block;line-height:1.7}
+.route-options,.route-tools,.route-legend,.route-options>label,.route-legend label{display:flex;align-items:center;gap:10px}
+.route-options,.route-tools,.route-legend{flex-wrap:wrap}
+.route-options>label:last-child{flex:1;justify-content:flex-end;font-size:13px}
+.route-options input{min-width:76px;max-width:180px;flex:1;accent-color:var(--mint)}
+.route-options output{min-width:42px;color:var(--mint);font-weight:600}
+.route-tools{gap:8px;margin:14px 0 10px}
+.route-tools button{padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);font-size:13px;min-height:38px}
+.route-tools button:disabled{color:var(--dim);cursor:default;background:transparent}
+.route-tools button:hover:enabled{border-color:var(--mint)}
+.route-tools button[data-route-action=copy]{margin-left:auto}
+.route-editor [data-path=A],.route-tools [data-route-path=A]{--path:#55efc4}
+.route-editor [data-path=B],.route-tools [data-route-path=B]{--path:#6ebaff}
+.route-tools [data-route-path] b{font:700 20px/1 var(--nums);color:var(--path)}
+.route-tools button[aria-pressed=true]{border-color:var(--path);background:color-mix(in srgb,var(--path) 12%,var(--panel));color:var(--path)}
+.route-stage{position:relative;isolation:isolate;width:100%;aspect-ratio:1;overflow:hidden;margin:12px auto 0;border-radius:8px;background:radial-gradient(#1c3143,#0c141e);user-select:none;touch-action:none}
+.route-stage>img,.route-stage>svg,.route-stage>canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+.route-stage>b{position:absolute;transform:translate(6px,-110%);background:#07121bce;color:var(--text);font:700 17px/1 var(--nums);padding:4px 6px;border:1px solid #eaf4ff77;border-radius:5px;pointer-events:none}
+.route-stage>svg{pointer-events:auto;touch-action:none;cursor:crosshair}
+.route-stage>svg:focus-visible{outline-offset:-3px}
+.route-stage svg>*{pointer-events:none}
+.route-stage polyline{stroke:var(--path);stroke-linejoin:round;stroke-linecap:round;fill:none}
+.route-stage [data-route-line]{stroke-width:3px;vector-effect:non-scaling-stroke}
+.route-stage [data-route-line=B]{stroke-dasharray:7 6}
+.route-band{stroke-opacity:.11}
+.route-stage .chosen .route-band{stroke-opacity:.2}
+.route-stage circle{fill:var(--path);stroke:#061920;stroke-width:2;vector-effect:non-scaling-stroke}
+.route-stage text{fill:#052126;dominant-baseline:central;text-anchor:middle;font:bold 17px var(--font)}
+.route-stage g:not(.chosen) text{font-size:13px}
+.route-stage [data-route-highlight]{stroke:#fff6a6;stroke-width:10;vector-effect:non-scaling-stroke}
+.route-tooltip{position:fixed;z-index:15;border:1px solid #344959;background:#0d151ff5;border-radius:6px;color:var(--text);max-width:min(250px,92vw);padding:8px 12px;font-size:12px;pointer-events:none}
+.route-legend{justify-content:space-between;gap:6px 12px;margin:12px 0 8px}
+.route-legend label{font-size:12px;color:var(--dot);min-height:26px;cursor:pointer;gap:6px}
+.route-legend input{width:16px;height:16px;margin:0;accent-color:var(--dot)}
+@media(max-width:1020px){
+  .route-layout{grid-template-columns:minmax(0,1fr)}
+  .route-stage{max-width:710px}
+}
+@media(max-width:640px){
+  .route-editor{padding:12px}
+  .route-tools{gap:6px}
+  .route-tools button{padding:8px;gap:5px;font-size:12px}
+  .route-tools button[data-route-action=copy]{margin-left:0}
+  .route-options>label:last-child{justify-content:flex-start}
+  .route-options>label:first-child select{padding-left:10px}
+  .route-stage>b{font-size:13px;padding:2px 4px}
+  .route-stage circle{r:21;stroke-width:1.5}
+  .route-stage text,.route-stage g:not(.chosen) text{font-size:25px}
+  .route-stage [data-route-line]{stroke-width:2}
+}
+@media print{
+  .route-layout{display:block}
+  .route-editor{background:white;break-inside:avoid}
+  .route-stage{max-width:450px}
+  .route-tools,.route-hint,.route-tooltip,.route-options input{display:none}
+}

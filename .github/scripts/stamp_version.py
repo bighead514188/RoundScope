@@ -26,6 +26,10 @@ LABELS = {
         "SCOUTING REPORT　{}</small>",
     ),
 }
+LAUNCHER_LABELS = {
+    '"""RoundScope {} ': '__version__ = "{}"',
+    "echo RoundScope {} -": "rem RoundScope {} -",
+}
 
 
 def stamp(root, version):
@@ -42,9 +46,14 @@ def stamp(root, version):
         original = text = path.read_bytes().decode("utf-8")
         value = catalog if name == "scout/service.py" else version
         for label in labels:
-            before, after = label.split("{}")
-            pattern = re.escape(before) + VERSION + re.escape(after)
-            text, count = re.subn(pattern, label.format(value), text)
+            # The target may predate the graphical launcher. Exactly one form must match.
+            forms = (label, LAUNCHER_LABELS[label]) if label in LAUNCHER_LABELS else (label,)
+            count = 0
+            for form in forms:
+                before, after = form.split("{}")
+                pattern = re.escape(before) + VERSION + re.escape(after)
+                text, matches = re.subn(pattern, form.format(value), text)
+                count += matches
             if count != 1:
                 raise ValueError(f"{name}: expected one {label!r} version label, found {count}")
         if text != original:

@@ -13,6 +13,8 @@ from tempfile import TemporaryDirectory
 import time
 
 HOST = "127.0.0.1"
+APP = Path("RoundScope/RoundScope.app")
+APP_EXE = APP / "Contents/MacOS/RoundScope"
 
 
 def launcher(root, version, arch):
@@ -20,14 +22,19 @@ def launcher(root, version, arch):
         return Path("build/RoundScope.exe").resolve(strict=True)
 
     archive = Path("build") / f"RoundScope-{version}-macOS-{arch}.zip"
-    names = ("RoundScope/RoundScope", "RoundScope/Start.command", "RoundScope/Prepare.command")
-    # Test the distributed permissions. Python's ZipFile.extract() drops executable bits.
-    subprocess.run(["/usr/bin/unzip", "-q", archive, *names, "-d", root],
+    gui = Path("scout/launcher_ui.py").is_file()
+    names = (APP_EXE if gui else "RoundScope/RoundScope", "RoundScope/Start.command", "RoundScope/Prepare.command")
+    # Test the complete, sealed bundle and distributed permissions. ZipFile.extract drops executable bits.
+    subprocess.run(["/usr/bin/unzip", "-q", archive, "-d", root],
                    stdin=subprocess.DEVNULL, check=True)
     for name in names:
         path = root / name
         if path.is_symlink() or not path.is_file() or not os.access(path, os.X_OK):
             raise ValueError(f"Expected an executable file in {archive}: {name}")
+    if gui:
+        if any(path.is_symlink() for path in root.rglob("*")):
+            raise ValueError(f"Unexpected symbolic link in {archive}")
+        subprocess.run(["codesign", "--verify", "--strict", "--verbose", root / APP], check=True)
     return root / "RoundScope/Start.command"
 
 
@@ -103,19 +110,38 @@ def stop(process):
     process.wait(timeout=15)
 
 
+def check_launcher(exe, temp, env):
+    process = subprocess.Popen([exe, "--check-launcher"], cwd=temp, env=env, stdin=subprocess.DEVNULL,
+                               start_new_session=os.name != "nt")
+    try:
+        code = process.wait(timeout=90)
+    finally:
+        stop(process)
+    if code == 77:
+        print("SKIP launcher layout check (no graphical display)")
+    elif code:
+        raise RuntimeError(f"Launcher check exited with code {code}")
+    else:
+        print("PASS graphical launcher")
+
+
 def main(version, arch):
     with TemporaryDirectory() as temp:
         root = Path(temp)
         exe = launcher(root, version, arch)
+        env = dict(os.environ, TEMP=temp, TMP=temp, TMPDIR=temp)
+        env.pop("ROUNDSCOPE_PASSWORD", None)
+        if Path("scout/launcher_ui.py").is_file():
+            # Launch the native executable before creating any data. The service
+            # check below goes through the compatibility script on macOS.
+            check_launcher(root / APP_EXE if arch else exe, temp, env)
         db = snapshot(root)
         with socket.socket() as probe:
             probe.bind((HOST, 0))
             port = probe.getsockname()[1]
-        env = dict(os.environ, TEMP=temp, TMP=temp, TMPDIR=temp)
-        env.pop("ROUNDSCOPE_PASSWORD", None)
         cmd = [exe, "--no-browser", "--host", HOST, "--port", str(port)]
         if arch:
-            # Exercise the same script and sibling database lookup as a Finder launch.
+            # The DB belongs beside RoundScope.app, never inside its signed contents.
             db.rename(exe.parent / "arena.duckdb")
         else:
             cmd.extend(["--db", db])

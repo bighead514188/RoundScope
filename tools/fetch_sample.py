@@ -3,7 +3,6 @@
 import argparse
 import csv
 import os
-import shutil
 import time
 from compression import zstd
 from http.client import HTTPException
@@ -41,7 +40,12 @@ def valid(path, name):
         return False
 
 
-def fetch(root, name):
+def fetch(root, name, *, cancel=None):
+    def check_cancelled():
+        if cancel is not None and cancel.is_set():
+            raise InterruptedError("Download cancelled")
+
+    check_cancelled()
     path = (root / name).resolve()
     if path.is_relative_to(PROJECT) or not path.is_relative_to(root):
         raise ValueError(f"Unsafe data path: {path}")
@@ -53,8 +57,10 @@ def fetch(root, name):
         try:
             with TemporaryDirectory(dir=path.parent) as folder:
                 staged = Path(folder) / path.name
-                with urlopen(BASE + name, timeout=120) as response, staged.open("wb") as tmp:
-                    shutil.copyfileobj(response, tmp)
+                with urlopen(BASE + name, timeout=15 if cancel is not None else 120) as response, staged.open("wb") as tmp:
+                    while chunk := response.read1(256 * 1024):
+                        check_cancelled()
+                        tmp.write(chunk)
                     size = response.headers.get("Content-Length")
                     if size and tmp.tell() != int(size):
                         raise OSError("Incomplete download")
@@ -63,7 +69,10 @@ def fetch(root, name):
                 staged.replace(path)
             print("saved", name)
             return path
+        except InterruptedError:
+            raise
         except (OSError, HTTPException) as exc:
+            check_cancelled()
             if attempt == 2:
                 raise OSError(f"{name}: {exc}") from exc
             time.sleep(2 ** attempt)

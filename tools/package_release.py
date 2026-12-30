@@ -25,7 +25,7 @@ def put(archive, name, data):
 def source():
     files = ["README.md", "Dockerfile", "compose.yaml", ".dockerignore", ".gitignore", "desktop.py",
              "requirements.txt", "requirements-notebook.txt", "requirements-server.txt", "requirements-dev.txt",
-             "start.cmd", ".run/RoundScope.run.xml", "scout/maps.json", "tools/SetupCoach.ps1"]
+             "start.cmd", ".run/RoundScope.run.xml", "scout/maps.json", "tools/SetupCoach.ps1", "docs/launcher.png"]
     for directory, suffixes in {
         "scout": {".py"}, "tests": {".py", ".mjs"}, "tools": {".py", ".cmd"}, "valprep": {".py", ".sql"},
         "docs": {".md", ".txt"}, "web": {".html", ".js", ".css", ".woff2", ".png", ".svg"},

@@ -14,12 +14,27 @@ from stamp_version import VERSION
 
 OUT = Path("build")
 BINARY = OUT / "RoundScope"
-EXECUTABLES = {"RoundScope", "Start.command", "Prepare.command"}
+APP = OUT / "RoundScope.app"
+APP_BINARY = APP / "Contents/MacOS/RoundScope"
+LAUNCHER = Path("scout/launcher_ui.py")
+EXECUTABLES = {"RoundScope", APP_BINARY.relative_to(OUT).as_posix(), "Start.command", "Prepare.command"}
+EXCLUDED = (".duckdb", ".duckdb.wal", ".parquet", ".zst", ".csv", ".jsonl", ".env", ".key", ".pem", ".pfx")
 LICENSE = "https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md"
 
 HEADER = """#!/bin/bash
 set -eu
 cd -- "$(dirname "$0")"
+"""
+FORWARD = HEADER + 'exec ./RoundScope.app/Contents/MacOS/RoundScope "$@"\n'
+APP_GUIDE = """RoundScope {version} · macOS {arch}
+
+完整解压到可写目录，双击 RoundScope.app 打开启动器。无需安装 Python 或保持终端打开。
+已有兼容的 arena.duckdb 时，将它放在 RoundScope.app 同一目录，再启动本地服务。
+首次准备数据前请阅读 GRID 数据许可。只有获授权的参赛团队和评审可以在启动器中确认许可并下载数据。
+{license}
+
+程序使用临时签名（ad hoc），未经 Apple 公证。请先核对 GitHub 发布页的 SHA-256 校验值。
+仅限本机授权使用。请勿分享比赛数据库、原始数据或含比赛明细的导出文件。
 """
 START = HEADER + """if [ ! -f arena.duckdb ]; then
     echo '未找到 arena.duckdb。请将已有数据库放在本目录，或在获得数据授权后双击 Prepare.command。'
@@ -63,37 +78,44 @@ GUIDE = """RoundScope {version} · macOS {arch}
 
 def build(arch):
     OUT.mkdir(exist_ok=True)
-    args = [sys.executable, "-m", "PyInstaller", "--onefile", "--console", "--noconfirm",
+    gui = LAUNCHER.is_file()
+    args = [sys.executable, "-m", "PyInstaller", "--onefile", "--windowed" if gui else "--console", "--noconfirm",
             "--target-arch", arch, "--name", "RoundScope", "--specpath", "build/spec",
             "--distpath", "build", "--workpath", "build/pywork", "--paths", str(Path.cwd()),
             "--copy-metadata", "duckdb", "--hidden-import", "_duckdb", "--copy-metadata", "waitress",
             "--collect-data", "tzdata", "--log-level", "WARN"]
-    for package in ("matplotlib", "pandas", "numpy", "IPython", "tkinter", "PIL", "playwright"):
+    if gui:
+        args += ["--osx-bundle-identifier", "io.github.bighead514188.RoundScope"]
+    else:
+        args += ["--exclude-module", "tkinter"]
+    for package in ("matplotlib", "pandas", "numpy", "IPython", "PIL", "playwright"):
         args += ["--exclude-module", package]
     assets = [p for p in Path("web").rglob("*")
               if p.is_file() and p.suffix in {".woff2", ".js", ".css", ".html", ".svg", ".png"}]
     for path in [*assets, Path("scout/maps.json"), *Path("valprep").glob("*.sql"), *Path("docs").glob("*-OFL.txt")]:
         args += ["--add-data", f"{path.absolute()}:{path.parent}"]
-    # Historical launchers refer to the Windows helper in their error message.
-    entry = OUT / "desktop.py"
-    entry.write_text(Path("desktop.py").read_text(encoding="utf-8").replace("Prepare.cmd", "Prepare.command"),
-                     encoding="utf-8")
+    entry = Path("desktop.py")
+    if not gui:
+        # Historical launchers refer to the Windows helper in their error message.
+        entry = OUT / "desktop.py"
+        entry.write_text(Path("desktop.py").read_text(encoding="utf-8").replace("Prepare.cmd", "Prepare.command"),
+                         encoding="utf-8")
     subprocess.run([*args, entry], check=True)
 
 
 def verify_binary(arch):
     from PyInstaller.archive.readers import CArchiveReader
 
-    if subprocess.check_output(["lipo", "-archs", BINARY], text=True).split() != [arch]:
+    target, binary = (APP, APP_BINARY) if LAUNCHER.is_file() else (BINARY, BINARY)
+    if subprocess.check_output(["lipo", "-archs", binary], text=True).split() != [arch]:
         raise ValueError(f"Expected a thin {arch} Mach-O executable")
     # PyInstaller signs every Mach-O ad hoc when no Developer ID is supplied.
-    subprocess.run(["codesign", "--verify", "--strict", "--verbose", BINARY], check=True)
-    signature = subprocess.check_output(["codesign", "-dv", BINARY], stderr=subprocess.STDOUT, text=True)
-    if "Signature=adhoc" not in signature or not BINARY.stat().st_mode & stat.S_IXUSR:
+    subprocess.run(["codesign", "--verify", "--strict", "--verbose", target], check=True)
+    signature = subprocess.check_output(["codesign", "-dv", target], stderr=subprocess.STDOUT, text=True)
+    if "Signature=adhoc" not in signature or not binary.stat().st_mode & stat.S_IXUSR:
         raise ValueError("Expected an executable with an ad hoc signature")
-    excluded = (".duckdb", ".duckdb.wal", ".parquet", ".zst", ".csv", ".jsonl", ".env", ".key", ".pem", ".pfx")
-    for name in CArchiveReader(str(BINARY)).toc:
-        if name.lower().endswith(excluded):
+    for name in CArchiveReader(str(binary)).toc:
+        if name.lower().endswith(EXCLUDED):
             raise ValueError(f"Unexpected file in executable: {name}")
 
 
@@ -114,9 +136,21 @@ def licenses():
 
 def package(version, arch):
     archive = OUT / f"RoundScope-{version}-macOS-{arch}.zip"
-    files = {"RoundScope": BINARY.read_bytes(), "Start.command": START.encode(),
-             "Prepare.command": PREPARE.encode(),
-             "START-HERE.txt": GUIDE.format(version=version, arch=arch, license=LICENSE).encode()}
+    if LAUNCHER.is_file():
+        files = {"Start.command": FORWARD.encode(), "Prepare.command": FORWARD.encode()}
+        if APP.is_symlink() or not APP_BINARY.is_file() or not (APP / "Contents/Info.plist").is_file():
+            raise ValueError("Expected a complete RoundScope.app")
+        for path in sorted(APP.rglob("*")):
+            if path.is_symlink() or path.name.lower().endswith(EXCLUDED):
+                raise ValueError(f"Unexpected bundle entry: {path}")
+            if path.is_file():
+                files[path.relative_to(OUT).as_posix()] = path.read_bytes()
+        guide = APP_GUIDE
+    else:
+        files = {"RoundScope": BINARY.read_bytes(), "Start.command": START.encode(),
+                 "Prepare.command": PREPARE.encode()}
+        guide = GUIDE
+    files["START-HERE.txt"] = guide.format(version=version, arch=arch, license=LICENSE).encode()
     if Path("docs/ai-coach.md").is_file():
         files["docs/ai-coach.md"] = Path("docs/ai-coach.md").read_bytes()
     files.update({"licenses/" + name: path.read_bytes() for name, path in licenses()})

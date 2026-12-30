@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 from urllib.request import Request, urlopen
+from zipfile import ZipFile
 
 from stamp_version import VERSION
 
@@ -73,30 +74,43 @@ def releases():
         page += 1
 
 
-def macos_notes(tag, version):
+def uses_launcher(folder, version):
+    # The publish job has the artifacts and release tooling, not the tag's source checkout.
+    with ZipFile(folder / f"RoundScope-{version}-macOS-arm64.zip") as archive:
+        return "RoundScope/RoundScope.app/Contents/MacOS/RoundScope" in archive.namelist()
+
+
+def macos_notes(tag, version, gui):
     url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}/RoundScope-{version}-macOS"
+    if gui:
+        start = """1. 完整解压到可写目录，双击 `RoundScope.app` 打开启动器。已有兼容的 `arena.duckdb` 时，将它放在 `RoundScope.app` 同一目录。
+2. 首次准备数据仅限获授权的团队和评审。阅读 [GRID 数据许可](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) 后，在启动器中确认授权并准备数据。启动和停止服务都在窗口中操作，无需终端。"""
+    else:
+        start = """1. 完整解压到可写目录。已有兼容的 `arena.duckdb` 时，将它放在 `Start.command` 旁边，双击 `Start.command` 启动。
+2. 首次准备数据仅限获授权的团队和评审。请先阅读 [GRID 数据许可](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md)，再双击 `Prepare.command`。使用期间保持终端开启，按 `Ctrl+C` 停止。"""
     return f"""## macOS
 
 在「苹果菜单 → 关于本机」查看芯片，下载 **[Apple 芯片（M 系列）]({url}-arm64.zip)** 或 **[Intel]({url}-x86_64.zip)**。两个版本均在 macOS 15 上测试，内置 Python。
 
-1. 完整解压到可写目录。已有兼容的 `arena.duckdb` 时，将它放在 `Start.command` 旁边，双击 `Start.command` 启动。
-2. 首次准备数据仅限获授权的团队和评审。请先阅读 [GRID 数据许可](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md)，再双击 `Prepare.command`。使用期间保持终端开启，按 `Ctrl+C` 停止。
+{start}
 3. 可用 `{MAC_MANIFEST}` 校验压缩包。程序未获 Apple 公证。若系统拦截，请先核实来源，再到「系统设置 → 隐私与安全性」选择「仍要打开」。"""
 
 
-def notes(tag, version, marker):
+def notes(tag, version, marker, gui):
     extra = Path(__file__).resolve().parents[1] / "release-notes" / f"{version}.md"
     summary = extra.read_text(encoding="utf-8").strip() if extra.exists() else ""
     root = "https://github.com/" + os.environ["GITHUB_REPOSITORY"]
+    prepare = ("双击 `RoundScope.exe`，在启动器中确认授权并准备数据" if gui else
+               "运行 `Prepare.cmd`，联网下载并构建本地快照")
     return f"""## Windows x64
 
 首次使用请下载 **[RoundScope-{version}-Windows.zip]({root}/releases/download/{tag}/RoundScope-{version}-Windows.zip)** 并完整解压。已内置 Python。
 
 - 已有兼容的 `arena.duckdb` 时，将其放在 `RoundScope.exe` 同一目录，双击启动。
-- 首次准备数据仅限获授权的参赛团队和评审。阅读 [GRID 数据许可](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) 后运行 `Prepare.cmd`，联网下载并构建本地快照。
+- 首次准备数据仅限获授权的参赛团队和评审。阅读 [GRID 数据许可](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) 后{prepare}。
 - 发行文件不含比赛数据库和原始事件。程序未进行 Windows 代码签名，可用 `SHA256SUMS.txt` 核对下载文件。
 
-{macos_notes(tag, version)}
+{macos_notes(tag, version, gui)}
 
 {summary}
 
@@ -130,7 +144,7 @@ def publish(tag, commit, folder, macos_only=False):
     if not release:
         release = request("releases", "POST", {
             "tag_name": tag, "target_commitish": commit, "name": f"RoundScope {version}",
-            "body": notes(tag, version, marker), "draft": True,
+            "body": notes(tag, version, marker, uses_launcher(folder, version)), "draft": True,
         })
 
     route = f"releases/{release['id']}"
@@ -157,7 +171,8 @@ def publish(tag, commit, folder, macos_only=False):
         body = request(route)["body"] or ""
         if "## macOS" not in body:
             intro, separator, rest = body.partition("\n## ")
-            body = intro.rstrip() + "\n\n" + macos_notes(tag, version) + "\n" + separator + rest
+            guide = macos_notes(tag, version, uses_launcher(folder, version))
+            body = intro.rstrip() + "\n\n" + guide + "\n" + separator + rest
             request(route, "PATCH", {"body": body})
         print(release["html_url"])
         return

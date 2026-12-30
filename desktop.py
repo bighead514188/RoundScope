@@ -1,44 +1,50 @@
-"""Double click to use a sibling arena.duckdb. The executable never bundles match telemetry."""
+"""Portable GUI launcher. Explicit server arguments preserve the headless CLI."""
 import os
-import sys
 from pathlib import Path
+import sys
 
-from scout.server import main
+from scout.desktop_update import directory
 
 
 def prepare():
-    """Rehydrate the competition snapshot on first use. No data travels with the executable."""
-    from tools.fetch_arena import select_series
-    from valprep.build import build
+    from threading import Event
+    from scout.launcher import prepare_snapshot
 
-    folder = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent / "build"
-    db = folder / "arena.duckdb"
-    if db.exists():
-        print("Reusing the existing arena.duckdb", flush=True)
-        return
-    cache = Path(os.getenv("LOCALAPPDATA", Path.home())) / "RoundScope" / "stl-hackathon-2026-grid-starter"
-    root = Path(os.getenv("STL_DATA_DIR") or cache).resolve()
-    print("Preparing the local competition snapshot from the Cloud9 starter repository.", flush=True)
-    print(f"Source cache: {root}", flush=True)
-    ids = select_series(root, True)
-    print("Checking round boundaries, reconciling scores and building time slices ...", flush=True)
-    stats, excluded = build(root, ids, db)
-    print(f"Built {stats[2]} rounds. Excluded {len(excluded)} feeds.", flush=True)
+    def progress(title, detail, fraction):
+        print(title, detail, flush=True)
+
+    db = directory() / "arena.duckdb"
+    if not db.exists():
+        prepare_snapshot(db, progress, Event())
+
+
+def main():
+    if sys.platform == "darwin" and not os.getenv("SSL_CERT_FILE") and Path("/etc/ssl/cert.pem").is_file():
+        os.environ["SSL_CERT_FILE"] = "/etc/ssl/cert.pem"
+    if sys.argv[1:] == ["--finish-update"] and sys.platform == "win32" and getattr(sys, "frozen", False):
+        from scout.desktop_update import finish_windows
+        try:
+            finish_windows(Path(sys.executable).resolve())
+        except Exception:
+            from tkinter.messagebox import showerror
+            showerror("RoundScope", "更新未完成。请关闭其他实例，检查安装目录的写入权限后重新打开 RoundScope。")
+            return 1
+        return 0
+    if not sys.argv[1:] or sys.argv[1:] in (["--check-launcher"], ["--browser"]):
+        from scout import __version__
+        from scout.launcher import launch
+        if "--check-launcher" in sys.argv and os.getenv("ROUNDSCOPE_CHECK_VERSION", __version__) != __version__:
+            return 1
+        return launch(check="--check-launcher" in sys.argv)
+    from scout.server import main as serve
+    if "--prepare" in sys.argv:
+        sys.argv.remove("--prepare")
+        prepare()
+    serve(desktop=True)
 
 
 if __name__ == "__main__":
     try:
-        if "--prepare" in sys.argv:
-            sys.argv.remove("--prepare")
-            prepare()
-        main(desktop=True)
+        sys.exit(main())
     except KeyboardInterrupt:
         pass
-    except (Exception, SystemExit) as error:
-        if isinstance(error, SystemExit) and not error.code:
-            raise
-        print("Check arena.duckdb, port 8765 and the data path. On first use run Prepare.cmd.")
-        print(error)
-        if len(sys.argv) == 1 and sys.stdin and sys.stdin.isatty():
-            input("按回车键退出…")
-        sys.exit(1)

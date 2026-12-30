@@ -1,20 +1,25 @@
 # RoundScope 私有部署
 
-## macOS 本机运行
+## Windows 和 macOS 图形启动器
 
-1. 在「苹果菜单 → 关于本机」查看芯片。从 [GitHub Releases](https://github.com/bighead514188/RoundScope/releases) 下载以 `-macOS-arm64.zip`（Apple 芯片）或 `-macOS-x86_64.zip`（Intel）结尾的文件。两种架构均在 macOS 15 上测试。完整解压到可写目录，保留文件的相对位置。
-2. 已有兼容快照时，将 `arena.duckdb` 放在 `Start.command` 旁边，双击 `Start.command`。若需首次准备数据，仅限已获授权的团队和评审阅读 [GRID 数据许可](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) 后双击 `Prepare.command`，按提示确认下载并构建。后续使用 `Start.command`。
-3. 程序在本机浏览器中打开。使用期间保持终端开启，按 Ctrl+C 停止服务。切换版本前先停止旧版。
+从 [GitHub Releases](https://github.com/bighead514188/RoundScope/releases) 选择设备对应的安装包，完整解压到可写的本地文件夹。发行包内置 Python，不包含比赛数据。
 
-Mac 版未使用 Apple Developer ID 签名或公证。可在下载目录运行 `shasum -a 256 文件名.zip`，将结果与同一版本的 `SHA256SUMS-macOS.txt` 核对。若首次打开被系统拦截，确认来源可信后可在「系统设置 → 隐私与安全性」中选择「仍要打开」。
+- **Windows x64** 下载 `RoundScope-2.0-Windows.zip` 对应版本的压缩包，双击 `RoundScope.exe`。程序未进行代码签名。可用 `Get-FileHash` 和对应的 `SHA256SUMS.txt` 核对。
+- **macOS** 在「苹果菜单 → 关于本机」查看芯片。Apple 芯片选择 `-macOS-arm64.zip`，Intel 选择 `-macOS-x86_64.zip`。用访达把解压后的程序移到可写目录，双击 `RoundScope.app`。程序使用临时签名，未经 Apple 公证。可运行 `shasum -a 256 文件名.zip` 并与 `SHA256SUMS-macOS.txt` 核对。若系统拦截，确认来源可信后可在「系统设置 → 隐私与安全性」选择「仍要打开」。
 
-## Windows 本机运行
+**首次使用**。已有兼容的 `arena.duckdb` 时，将其放在启动程序旁，Mac 上要放在 `.app` 外面。没有快照时，仅限获授权的团队和评审阅读 [GRID 数据许可](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) 后，勾选授权并点击「下载并准备数据」。窗口会显示下载进度、建库和载入状态。可设置 `STL_DATA_DIR` 指向已有的授权数据缓存。默认缓存位于 Windows 的 `%LOCALAPPDATA%\RoundScope` 或 Mac 的 `~/Library/Application Support/RoundScope` 下的 `stl-hackathon-2026-grid-starter` 文件夹。
 
-**已有完整快照**。在本机项目目录双击 `build/RoundScope.exe`，保持同目录的 `arena.duckdb` 不变。程序只读加载比赛，启动后自动打开浏览器。再次双击会尝试复用已有本地服务。无需另装 Python。需要命令行时使用 `.\build\RoundScope.exe --no-browser --port 8766`。本地构建没有代码签名。
+**使用和退出**。工作台在本机浏览器中打开，也可点击「打开工作台」。使用时保持启动窗口打开，点击「退出」停止本地服务。再次打开时会复用已有快照。需要自定义端口时仍可用 `--no-browser --port 8766` 启动后台服务。
 
-**无数据的 Windows 评审包**。在可写目录完整解压 `RoundScope-2.0-Windows.zip`。仅限符合赛事许可的团队或评审。在阅读仓库许可后执行 `Prepare.cmd` 以下载、核验并构建完整快照。也可运行 `.\RoundScope.exe --prepare`。默认源文件缓存是 `%LOCALAPPDATA%\RoundScope\stl-hackathon-2026-grid-starter`。可通过 `STL_DATA_DIR` 指向授权的现有本地缓存。已有数据库时跳过准备。之后直接双击程序。
+**更新程序**。每次启动会查询 GitHub 最新正式版。发现新版时，可继续打开当前工作台，或点击「更新到最新版」。程序按平台下载独立 EXE 或 Mac 压缩包，校验 GitHub 提供的 SHA-256 并试启动新版，成功后停止本地服务、替换程序并重启。更新保留同目录的数据库和本地缓存。请先保存工作，退出其他实例，并确保安装目录可写。网络异常时仍可使用本地数据，稍后点击「重新检查」。源码运行时可打开发布页手动下载。
 
-**从源码启动**。竞赛对照需要完整快照，命令见根目录 README。只需试用时可走以下小样本流程。
+![首次启动和更新入口，图中版本号为演示数据](launcher.png)
+
+**历史版本**。2.0 及更早的发行包仍使用命令行。Windows 首次准备使用 `Prepare.cmd`，Mac 使用 `Prepare.command`，Mac 后续启动使用 `Start.command`。首次迁移到图形版需要手动下载并解压新版，再将已有快照放到程序旁。
+
+## 从源码运行
+
+竞赛对照需要完整快照，命令见根目录 README。只需试用时可走以下小样本流程。
 
 安装 64 位 Python 3.14 后双击项目根目录的 `start.cmd`。脚本会检查或新建 `.venv` 并安装依赖。已有 `.venv` 使用其他 Python 版本时会停止，保留原环境。
 

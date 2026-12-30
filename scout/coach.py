@@ -225,6 +225,18 @@ class Coach:
         finally:
             self.lock.release()
 
+    def counterplay(self, scope, lang, *, provider="local", api=None):
+        from .counter_model import generate
+
+        if not self.lock.acquire(blocking=False):
+            raise ModelFailure("busy")
+        try:
+            model = self._select(provider, api)
+            result = generate(self.scout, scope, lang, model)
+            return dict(result, provider=provider, model=model.name, local=model.local)
+        finally:
+            self.lock.release()
+
     def analyze(self, rid, scope, lang, *, provider="local", api=None):
         if (not isinstance(rid, str) or not 0 < len(rid) <= 256 or scope not in ("round", "map", "series")
                 or lang not in ("zh", "en")):

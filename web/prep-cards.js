@@ -53,6 +53,7 @@ function cardView(card,index,rounds){
       ${button('map','map',t('查看地图','View map'),Object.keys(params).length)}
       ${card.kind==='operator'?button('sniper','cross',t('查狙击手','Inspect Operator'),true):''}
       ${card.kind==='setup'?button('atlas','cross',t('查布防','Inspect setup'),true):''}
+      ${button('counter','brain',t('制定反制','Counterplay'),true)}
       ${button('hits','replay',hitsLabel,rids.length)}
       ${button('exceptions','list',exceptionsLabel,counter_rids.length)}
     </div>

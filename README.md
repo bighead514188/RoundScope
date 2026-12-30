@@ -1,10 +1,12 @@
-# RoundScope 1.5　无畏契约战队分析系统
+# RoundScope 1.6　无畏契约战队分析系统
 
 [中文工作台](http://127.0.0.1:8765/) · [English interface](http://127.0.0.1:8765/?lang=en) · [Judge guide & methodology](docs/JUDGING.md) · [教练速查](docs/coach.md) · [私有部署](docs/deployment.md) · [验收记录](docs/validation.md) · [待优化问题清单](docs/backlog.md)
 
 RoundScope 让教练从队伍习惯直接跳到原回合。支持敌队侦察、Cloud9 与 Cloud9 GC 自查。两个名单独立统计。当前版本包含 M01 到 M07 的数据管道、特征、模型、工作台、回合复盘与交付工具。详见[模块与接口](docs/modules.md)、[逐项口径](docs/metrics.md)和[算法说明](docs/intelligence.md)。
 
 ## AI 教练
+
+在「赛前情报 → AI 反制战术」可从对手习惯生成三阶段反制方案，发送到可编辑的战术板。无需模型即可使用规则方案。详见[赛前情报说明](docs/prep.md)。
 
 在「回合档案 → 打开回合 → AI 教练」选择本回合、本地图局或整场系列赛。默认使用本地 Qwen3.5-9B，Windows x64 可运行 `./tools/SetupCoach.ps1` 安装。也可以打开「模型来源 → 外部 API」，填写兼容 Chat Completions 的 HTTPS 地址、模型 ID 和 API Key。测试连接无需比赛数据。详见[模型配置、统计范围和限制](docs/ai-coach.md)。不安装模型也能正常播放回合。
 

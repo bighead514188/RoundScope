@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build"
-PREFIX = "RoundScope-1.5-"
+PREFIX = "RoundScope-1.6-"
 WINDOWS = OUT / (PREFIX + "Windows.zip")
 SOURCE = OUT / (PREFIX + "Source.zip")
 DENY = (".duckdb", ".zst", ".parquet", ".csv", ".jsonl", ".env", ".download", ".pyc")

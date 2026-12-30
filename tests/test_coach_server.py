@@ -51,6 +51,22 @@ class CoachRoutes(unittest.TestCase):
                          self.coach.status.return_value)
         self.assertEqual(self.request(**auth)[0], 200)
 
+    def test_pregame_shares_post_only_and_consent_guards(self):
+        path = "/api/coach/counter"
+        self.coach.counterplay.return_value = {"plan": 1}
+        scope = dict(team="0", opponent="1", side="attacker", map="lotus", card="example")
+        data = dict(scope=scope, lang="zh")
+        raw = json.dumps(data).encode()
+        self.assertEqual(self.request(path, "GET")[0], 405)
+        self.assertEqual(self.request(path, raw=raw, HTTP_ORIGIN="https://example.org")[0], 403)
+        external = json.dumps(data | dict(provider="configured")).encode()
+        self.assertEqual(self.request(path, raw=external)[0], 403)
+        self.coach.counterplay.assert_not_called()
+        status, headers, result = self.request(path, raw=raw)
+        self.assertEqual((status, headers["Cache-Control"], result), (200, "no-store", {"plan": 1}))
+        self.coach.counterplay.assert_called_once_with(scope, "zh")
+        self.coach.analyze.assert_not_called()
+
     def test_bad_envelopes_do_not_reach_coach(self):
         for method in ("GET", "HEAD", "PUT"):
             status, headers, _ = self.request(method=method)

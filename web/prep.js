@@ -16,6 +16,7 @@ const views={
   atlas:{label:t('哨兵道具布防图','Sentinel setups'),keys:['window','hero','ability','caster']},
   sniper:{label:t('狙击手威胁地图','Sniper threats'),keys:['window','hero','caster','buy']},
   exposure:{label:t('己方战术暴露检测','Self-scouting'),keys:['composition']},
+  counter:{label:t('AI 反制战术','Counterplay'),keys:['card','composition']},
 }
 let catalog,scope,controller,view,options
 const state=()=>({...scope,...(view==='prep'?{}:{view}),...options})
@@ -103,6 +104,10 @@ function brief(d){
     const button=e.target.closest('[data-prep]')
     if(!button)return
     const card=d.cards[Number(button.dataset.index)]
+    if(button.dataset.prep==='counter'){
+      render({...scope,view:'counter',card:card.id},true)
+      return
+    }
     if(button.dataset.prep==='sniper'){
       render({...scope,view:'sniper'},true)
       return

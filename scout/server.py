@@ -16,6 +16,7 @@ from urllib.parse import parse_qsl, urlsplit
 import orjson
 
 from .prep import prepare
+from .counter import counter
 from .exposure import exposure
 from .sniper import sniper
 from .atlas import atlas
@@ -71,14 +72,20 @@ def _custom_allowed(env):
             and not any(k == "HTTP_FORWARDED" or k.startswith("HTTP_X_FORWARDED_") for k in env))
 
 
-def _coach_request(coach, payload, test, custom):
+def _coach_request(coach, payload, test, custom, *, pregame=False):
     if not isinstance(payload, dict) or payload.get("lang") not in ("zh", "en"):
         raise ValueError
     provider = payload.get("provider", "local")
-    fields = {"lang"} if test else {"rid", "scope", "lang"}
+    fields = {"lang"} if test else {"scope", "lang"}
+    if not test and not pregame:
+        fields.add("rid")
+    if pregame and not isinstance(payload.get("scope"), dict):
+        raise ValueError
     if provider == "local":
         if test or set(payload) != fields:
             raise ValueError
+        if pregame:
+            return coach.counterplay(payload["scope"], payload["lang"])
         return coach.analyze(payload["rid"], payload["scope"], payload["lang"])
     if provider not in ("custom", "configured"):
         raise ValueError
@@ -92,6 +99,8 @@ def _coach_request(coach, payload, test, custom):
         raise ValueError
     if test:
         return coach.test(provider, payload.get("api"))
+    if pregame:
+        return coach.counterplay(payload["scope"], payload["lang"], provider=provider, api=payload.get("api"))
     return coach.analyze(payload["rid"], payload["scope"], payload["lang"],
                          provider=provider, api=payload.get("api"))
 
@@ -107,6 +116,7 @@ def create_app(scout, web=ROOT / "web", password="", limit=4, coach=None, *, des
         "/api/atlas": atlas,
         "/api/sniper": sniper,
         "/api/exposure": exposure,
+        "/api/counter": counter,
     }
 
     def dispatch(path, query):
@@ -168,7 +178,7 @@ def create_app(scout, web=ROOT / "web", password="", limit=4, coach=None, *, des
         navigation = path == "/" and env.get("HTTP_SEC_FETCH_MODE") == "navigate"
         if not navigation and env.get("HTTP_SEC_FETCH_SITE") in ("cross-site", "same-site"):
             return error(403, "Cross-origin request")
-        if path in ("/api/coach", "/api/coach/test"):
+        if path in ("/api/coach", "/api/coach/test", "/api/coach/counter"):
             if method != "POST":
                 return error(405, "POST required", [("Allow", "POST")])
             if env.get("CONTENT_TYPE", "").split(";")[0].strip().lower() != JSON:
@@ -182,7 +192,8 @@ def create_app(scout, web=ROOT / "web", password="", limit=4, coach=None, *, des
                 if not 0 < size <= COACH_BODY_LIMIT or env.get("QUERY_STRING"):
                     return error(400, "Invalid coach request")
                 payload = orjson.loads(env["wsgi.input"].read(size))
-                report = _coach_request(coach, payload, path.endswith("/test"), desktop_api and _custom_allowed(env))
+                report = _coach_request(coach, payload, path.endswith("/test"),
+                                        desktop_api and _custom_allowed(env), pregame=path.endswith("/counter"))
                 return respond(200, orjson.dumps(report))
             except ModelFailure as exc:
                 code = exc.args[0]
@@ -255,7 +266,7 @@ def main(desktop=False):
                         return
             except OSError:
                 pass
-    print(f"RoundScope 1.5   |   Loading {args.db.name} ...", flush=True)
+    print(f"RoundScope 1.6   |   Loading {args.db.name} ...", flush=True)
     scout = Scout(args.db)
     try:
         app = create_app(scout, password=password, desktop_api=args.host in LOOPBACK)

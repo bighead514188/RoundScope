@@ -137,7 +137,7 @@ class Scout:
         self.settings["op_times"] = [t for t in SLICE_TIMES if t * 1000 % self.settings["step_ms"] == 0]
         self.info = dict(teams=self.teams, maps={m:markers(m) for m in {r["map_name"] for r in self.universe}},
                          sessions=list(records(self.db, "SELECT * FROM sessions ORDER BY series_id, session_no")),
-                         settings=self.settings, version="1.5.0", start=self.universe[0]["live_start"][:10],
+                         settings=self.settings, version="1.6.0", start=self.universe[0]["live_start"][:10],
                          end=self.universe[-1]["live_start"][:10],
                          stats=next(records(self.db, """
                          SELECT count(DISTINCT series_id) AS series, count(DISTINCT game_id) AS games,

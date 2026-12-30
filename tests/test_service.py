@@ -46,12 +46,12 @@ class ReportTests(TestCase):
             return int(statuses[0][:3]), orjson.loads(body)
 
         query = "team=1&opponent=0&map=test&side=attacker"
-        for view in ("prep", "atlas", "sniper"):
+        for view in ("prep", "atlas", "sniper", "exposure"):
             with self.subTest(view=view):
                 status, data = get(view, query)
                 self.assertEqual(status, 200)
                 self.assertEqual((data["own_n"], data["n"], data["side"]), (1, 1, "defender"))
-                self.assertEqual([r["team_id"] for r in data["rounds"]], ["0"])
+                self.assertEqual([r["team_id"] for r in data["rounds"]], ["1" if view == "exposure" else "0"])
                 self.assertTrue(all(r["rid"] in self.scout.rows for r in data["rounds"]))
                 if view == "sniper":
                     self.assertEqual((data["known"], data["hits"]), (1, 1))

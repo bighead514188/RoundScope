@@ -101,7 +101,7 @@ function header(){
   $('scope').hidden=s.compare
   if(s.compare)$('scope').replaceChildren()
   else scopeBar(d)
-  $('footer').innerHTML=`<span>ROUNDSCOPE <em>1.4</em>　 /　GRID 赛事数据 · ${s.cat.stats.series} 场系列赛</span>${btn('help','统计口径与来源 '+icon('info',14),'quiet')}`
+  $('footer').innerHTML=`<span>ROUNDSCOPE <em>1.5</em>　 /　GRID 赛事数据 · ${s.cat.stats.series} 场系列赛</span>${btn('help','统计口径与来源 '+icon('info',14),'quiet')}`
   document.querySelector('[data-act="export"]').disabled=!d?.n
 }
 function scopeBar(d){
@@ -295,7 +295,7 @@ function help(){
   modal('分析口径与使用说明',`<h3>01　选择研究对象</h3><p>当前战队即分析主体。切换战队和地图后可选攻防、对手、版本、装备档、阵容和系列赛。点击指标查看证据回合。图中的趋势线对应近期最多 12 个有相关样本的地图局。</p>
     <h3>02　解读地图</h3><p>热图是施法者释放位置密度，无法直接确定技能落点。区域取 18 米内最近地图标注，跨墙和高低差可能造成偏差。开局从屏障落下计时。时间窗左闭右开，分母为进入该时段的匹配出场回合，缺少坐标的事件也参与次数统计。</p>
     <h3>03　回合证据</h3><p>首杀率以发生敌我击杀的回合为分母。开局持有武器不等于购买。有效位置来自片首可用的最近坐标，重复坐标不会重置时间。复盘中 ≈ 表示参考前后观测推算的站位，可关闭。估算不参与统计。死亡或缺乏可靠依据时隐藏。</p>
-    <h3>04　使用范围</h3><p>RoundScope 1.4 · 仅用于 Sky's The Limit 赛事项目与授权评审。比赛数据 © GRID eSports GmbH、Riot Games, Inc.。补充及索引 © Cloud9 Esports, Inc.。地图与英雄素材来自 Valorant-API，队标用于标识参赛队伍。</p>
+    <h3>04　使用范围</h3><p>RoundScope 1.5 · 仅用于 Sky's The Limit 赛事项目与授权评审。比赛数据 © GRID eSports GmbH、Riot Games, Inc.。补充及索引 © Cloud9 Esports, Inc.。地图与英雄素材来自 Valorant-API，队标用于标识参赛队伍。</p>
     <p>RoundScope was created under Riot Games’ “Legal Jibber Jabber” policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>`)
 }
 function briefMarkup(){
@@ -305,7 +305,7 @@ function briefMarkup(){
   const a=d.openings[0],b=d.intelligence.pairs[0],x=d.intelligence.tendencies[0]
   const saved=d.rounds.filter(r=>readMark(r.rid)!=null)
   const ref=(ids=[])=>[...ids].reverse().slice(0,3).map(id=>{const r=rowsById.get(id);return safe(r.series_id+' · '+r.opponent_name+' · R'+r.round_no)}).join('　/　')||'—'
-  const html=`<div class="brief"><small class="brief-title">ROUNDSCOPE　/　SCOUTING REPORT　1.4</small>
+  const html=`<div class="brief"><small class="brief-title">ROUNDSCOPE　/　SCOUTING REPORT　1.5</small>
    <h2>${safe(currentTeam().name)} · ${zh(s.map)} · ${side(s.side)}</h2>
    <p>${d.rounds.at(-1).live_start.slice(0,10)} 至 ${d.rounds[0].live_start.slice(0,10)} · ${d.series} 场系列赛 · ${d.n} 回合</p>
    <p>${safe([s.against&&d.rounds[0].opponent_name,s.patch,s.buy&&buyNames[s.buy],s.weapon&&zh(s.weapon),s.series,s.composition&&s.composition.split('+').map(zh).join(' + ')].filter(Boolean).join(' / '))}</p>

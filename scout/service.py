@@ -87,7 +87,7 @@ def load_rows(db):
             enemy["duels"].append(dict(duel, ours=False))
     for s in records(db, """
         SELECT s.series_id, s.session_no, s.game_id, s.round_no, s.player_id, s.start_ms,
-               s.position_status, s.x_cm, s.y_cm
+               s.position_status, s.alive, s.x_cm, s.y_cm
         FROM player_slices s JOIN round_players p USING(series_id,session_no,game_id,round_no,player_id)
         WHERE p.start_operator AND s.start_ms IN (SELECT unnest(?::INTEGER[]))
         ORDER BY s.start_ms
@@ -95,7 +95,7 @@ def load_rows(db):
         p, r = people[key(s), s["player_id"]]
         xy, zone = locate(r["map_name"], s["x_cm"], s["y_cm"])
         r["op"].append(dict(player_id=p["player_id"], player_name=p["player_name"], agent=p["agent"],
-                            elapsed_ms=s["start_ms"], xy=xy, zone=zone, quality=s["position_status"]))
+                            elapsed_ms=s["start_ms"], xy=xy, zone=zone, quality=s["position_status"], alive=s["alive"]))
     for r in rows.values():
         r["weapons"] = {w for p in r["players"] for w in (p["primary_weapon"], p["sidearm"]) if w}
     return rows
@@ -137,7 +137,7 @@ class Scout:
         self.settings["op_times"] = [t for t in SLICE_TIMES if t * 1000 % self.settings["step_ms"] == 0]
         self.info = dict(teams=self.teams, maps={m:markers(m) for m in {r["map_name"] for r in self.universe}},
                          sessions=list(records(self.db, "SELECT * FROM sessions ORDER BY series_id, session_no")),
-                         settings=self.settings, version="1.3.0", start=self.universe[0]["live_start"][:10],
+                         settings=self.settings, version="1.4.0", start=self.universe[0]["live_start"][:10],
                          end=self.universe[-1]["live_start"][:10],
                          stats=next(records(self.db, """
                          SELECT count(DISTINCT series_id) AS series, count(DISTINCT game_id) AS games,

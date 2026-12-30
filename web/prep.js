@@ -14,6 +14,7 @@ document.title='RoundScope · '+title
 const views={
   prep:{label:t('赛前简报','Brief'),keys:[]},
   atlas:{label:t('哨兵道具布防图','Sentinel setups'),keys:['window','hero','ability','caster']},
+  sniper:{label:t('狙击手威胁地图','Sniper threats'),keys:['window','hero','caster','buy']},
 }
 let catalog,scope,controller,view,options
 const state=()=>({...scope,...(view==='prep'?{}:{view}),...options})
@@ -99,6 +100,10 @@ function brief(d){
     const button=e.target.closest('[data-prep]')
     if(!button)return
     const card=d.cards[Number(button.dataset.index)]
+    if(button.dataset.prep==='sniper'){
+      render({...scope,view:'sniper'},true)
+      return
+    }
     if(button.dataset.prep==='atlas'){
       const {window,hero,ability}=card.map_params
       render({...scope,view:'atlas',window:window==='prep'?'prep':'early',hero,ability},true)

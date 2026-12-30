@@ -1,4 +1,4 @@
-# RoundScope 1.1 | VALORANT tactical scouting
+# RoundScope 1.2 | VALORANT tactical scouting
 
 [English interface](http://127.0.0.1:8765/?lang=en) · [Category 1 brief](https://cloud9.devpost.com/details/submission-specifics) · [Official rules](https://cloud9.devpost.com/rules) · [Data license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md)
 

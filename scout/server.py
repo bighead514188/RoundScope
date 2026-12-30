@@ -15,6 +15,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 import orjson
 
+from .prep import prepare
 from .coach import Coach, ERRORS, ModelFailure
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -105,6 +106,8 @@ def create_app(scout, web=ROOT / "web", password="", limit=4, coach=None, *, des
             result = {"status": "ok"}
         elif path == "/api/catalog":
             result = scout.catalog()
+        elif path == "/api/prep":
+            result = prepare(scout, query)
         elif path == "/api/report":
             result = scout.report(query)
         elif path == "/api/replay":
@@ -187,7 +190,7 @@ def create_app(scout, web=ROOT / "web", password="", limit=4, coach=None, *, des
             return error(405, "Read only", [("Allow", "GET, HEAD")])
         if path == "/api/coach/status":
             return respond(200, orjson.dumps(coach.status(desktop_api and _custom_allowed(env))))
-        limited = path in ("/api/catalog", "/api/report", "/api/replay")
+        limited = path in ("/api/catalog", "/api/report", "/api/replay", "/api/prep")
         if limited and not slots.acquire(blocking=False):
             return error(503, "Busy", [("Retry-After", "1")])
         try:
@@ -242,7 +245,7 @@ def main(desktop=False):
                         return
             except OSError:
                 pass
-    print(f"RoundScope 1.1   |   Loading {args.db.name} ...", flush=True)
+    print(f"RoundScope 1.2   |   Loading {args.db.name} ...", flush=True)
     scout = Scout(args.db)
     try:
         app = create_app(scout, password=password, desktop_api=args.host in LOOPBACK)

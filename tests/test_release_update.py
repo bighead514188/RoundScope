@@ -32,6 +32,8 @@ def archive(*entries):
     with ZipFile(result, "w") as z:
         for name, mode in entries:
             info = ZipInfo(name)
+            # Preserve even deliberately malformed entries. ZipInfo normalizes backslashes on Windows.
+            info.filename = name
             info.create_system = 3
             info.external_attr = mode << 16
             z.writestr(info, EXE, compress_type=ZIP_DEFLATED)
@@ -196,7 +198,7 @@ class UpdateTests(TestCase):
         for entry in ((APP + "../escape", 0o100644), (APP + "Contents/link", 0o120777),
                       (APP + "Contents\\file", 0o100644), (APP + "Contents/fifo", 0o010644),
                       ("/absolute", 0o100755), (APP + "contents/macos/roundscope", 0o100755)):
-            with self.assertRaises(ValueError):
+            with self.subTest(entry=entry), self.assertRaises(ValueError):
                 self.mac((MAIN, 0o100755), entry)
             self.assertFalse(list(self.root.iterdir()))
         with self.assertRaises(ValueError):

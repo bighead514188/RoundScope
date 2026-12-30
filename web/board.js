@@ -527,10 +527,11 @@ async function action(k,v){
     case 'back':{
       if(!allowLeave())break
       const back=query.get('back')||''
-      const params=new URLSearchParams(back.startsWith('/?')?back.slice(2):'')
+      const path=back.startsWith('/prep.html?')?'/prep.html':'/'
+      const params=new URLSearchParams(back.startsWith(path+'?')?back.slice(path.length+1):'')
       if(english)params.set('lang','en')
       else params.delete('lang')
-      const target='/'+(params.size?'?'+params:'')
+      const target=path+(params.size?'?'+params:'')
       if(history.state?.archiveReturn&&params.get('page')==='replay'){
         history.pushState(history.state.archiveReturn,'',target)
         location.reload()

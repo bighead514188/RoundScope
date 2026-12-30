@@ -6,10 +6,9 @@ from statistics import median
 from .intelligence import _links, _opening
 from .service import brief
 from .setups import _PLACEABLE, setups
-from .spatial import MAPS, spatial
+from .match_scope import select_match
+from .spatial import spatial
 from .tendencies import EARLY_MS, _wilson, complete_opening, tendencies
-
-OPPOSITE = {"attacker": "defender", "defender": "attacker"}
 
 
 def _text(zh, en):
@@ -161,24 +160,7 @@ def _rank(card):
 
 
 def prepare(scout, params):
-    required = {"team", "opponent", "map", "side"}
-    if not required <= params.keys() <= required | {"patch"} or any(
-            not isinstance(v, str) or len(v) > 180 or v != v.strip() or not v.isprintable()
-            for v in params.values()):
-        raise ValueError("Invalid preparation filters")
-    team, opponent = params["team"], params["opponent"]
-    area, side, patch = params["map"], params["side"], params.get("patch", "")
-    if team not in scout.by_team or opponent not in scout.by_team or team == opponent:
-        raise ValueError("Choose two different teams")
-    if side not in OPPOSITE or not area or (area not in MAPS and area not in scout.info["maps"]):
-        raise ValueError("Invalid map or side")
-
-    def selected(tid, role):
-        return [r for r in scout.by_team[tid] if r["map_name"] == area and r["side"] == role
-                and (not patch or r["patch"] == patch)]
-
-    enemy = OPPOSITE[side]
-    rows = selected(opponent, enemy)
+    own, rows, enemy = select_match(scout, params)
     complete = [r for r in rows if complete_opening(r)]
     candidates = [*_placements(rows, "prep"), *_placements(complete, "early_full"),
                   *_abilities(complete, scout.universe), *_situations(rows, complete)]
@@ -191,5 +173,5 @@ def prepare(scout, params):
     if len(cards) < 5:
         cards.extend([c for c in ranked if c not in cards][:5 - len(cards)])
     return dict(n=len(rows), games=len({(r["series_id"], r["session_no"], r["game_id"]) for r in rows}),
-                series=len({r["series_id"] for r in rows}), own_n=len(selected(team, side)), side=enemy,
+                series=len({r["series_id"] for r in rows}), own_n=len(own), side=enemy,
                 rounds=[brief(r) for r in reversed(rows)], cards=sorted(cards, key=_rank))

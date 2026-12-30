@@ -16,6 +16,7 @@ from urllib.parse import parse_qsl, urlsplit
 import orjson
 
 from .prep import prepare
+from .clips import clips
 from .counter import counter
 from .exposure import exposure
 from .sniper import sniper
@@ -33,7 +34,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript",
          ".avif": "image/avif", ".gif": "image/gif"}
 SECURITY = [
     ("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-     "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"),
+     "media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"),
     ("Cross-Origin-Resource-Policy", "same-origin"),
     ("X-Content-Type-Options", "nosniff"),
     ("Referrer-Policy", "no-referrer"),
@@ -117,6 +118,7 @@ def create_app(scout, web=ROOT / "web", password="", limit=4, coach=None, *, des
         "/api/sniper": sniper,
         "/api/exposure": exposure,
         "/api/counter": counter,
+        "/api/clips": clips,
     }
 
     def dispatch(path, query):
@@ -266,7 +268,7 @@ def main(desktop=False):
                         return
             except OSError:
                 pass
-    print(f"RoundScope 1.6   |   Loading {args.db.name} ...", flush=True)
+    print(f"RoundScope 1.7   |   Loading {args.db.name} ...", flush=True)
     scout = Scout(args.db)
     try:
         app = create_app(scout, password=password, desktop_api=args.host in LOOPBACK)

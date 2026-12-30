@@ -15,6 +15,7 @@ const views={
   prep:{label:t('赛前简报','Brief'),keys:[]},
   atlas:{label:t('哨兵道具布防图','Sentinel setups'),keys:['window','hero','ability','caster']},
   sniper:{label:t('狙击手威胁地图','Sniper threats'),keys:['window','hero','caster','buy']},
+  exposure:{label:t('己方战术暴露检测','Self-scouting'),keys:['composition']},
 }
 let catalog,scope,controller,view,options
 const state=()=>({...scope,...(view==='prep'?{}:{view}),...options})
@@ -40,25 +41,27 @@ async function api(path,params,signal){
 function normalize(q){
   const own=team(q.team)||team('79')||catalog.teams.find(a=>a.id!==q.opponent)||catalog.teams[0]
   const enemy=team(q.opponent)&&q.opponent!==own.id?team(q.opponent):catalog.teams.find(a=>a.id!==own.id)
-  const map=enemy.maps.find(m=>m.id===q.map)||enemy.maps.find(m=>own.maps.some(v=>v.id===m.id))||enemy.maps[0]
+  const [subject,other]=q.view==='exposure'?[own,enemy]:[enemy,own]
+  const map=subject.maps.find(m=>m.id===q.map)||subject.maps.find(m=>other.maps.some(v=>v.id===m.id))||subject.maps[0]
   const patch=map.games.some(g=>g.patch===q.patch)?q.patch:''
   return {team:own.id,opponent:enemy.id,map:map.id,side:q.side==='defender'?'defender':'attacker',patch}
 }
 
 function filters(){
   const {team:own,opponent,map,side,patch}=scope
-  const enemy=team(opponent)
+  const self=view==='exposure'
+  const subject=team(self?own:opponent)
   const teams=catalog.teams.map(v=>[v.id,v.name])
-  const patches=new Set(enemy.maps.find(m=>m.id===map).games.map(g=>g.patch).filter(Boolean))
+  const patches=new Set(subject.maps.find(m=>m.id===map).games.map(g=>g.patch).filter(Boolean))
   const field=(key,label,options)=>`<div><small>${label}</small>${choose(key,scope[key],options,label)}</div>`
   $('filters').innerHTML=field('team',t('我方','Our team'),teams)+
     `<button id="swap" class="btn" aria-label="${t('互换战队','Swap teams')}">⇄</button>`+
-    field('opponent',t('侦察对手','Opponent'),teams)+
-    field('map',t('地图','Map'),enemy.maps.map(m=>[m.id,zh(m.id)]))+
+    field('opponent',self?t('备战对手（不参与自查）','Opponent (context only)'):t('侦察对手','Opponent'),teams)+
+    field('map',t('地图','Map'),subject.maps.map(m=>[m.id,zh(m.id)]))+
     field('side',t('我方阵营','Our side'),['attacker','defender'].map(s=>[s,role(s)]))+
     field('patch',t('游戏版本','Patch'),[['',t('全部版本','All patches')],...Array.from(patches,p=>[p,p])])
   $('home').textContent=t('分析工作台','Workspace')
-  $('home').href=link('/',{team:opponent,map,patch,side:side==='attacker'?'defender':'attacker'})
+  $('home').href=link('/',self?{page:'brain',team:own,map,patch,side}:{team:opponent,map,patch,side:side==='attacker'?'defender':'attacker'})
   $('board').textContent=t('战术板','Board')
   $('board').href=link('/board.html',{map,back:location.pathname+location.search})
   $('lang').textContent=english?'中文':'EN'
@@ -72,7 +75,7 @@ function banner(d){
   $('match').style.setProperty('--terrain',`url("/art/banners/${encodeURIComponent(scope.map)}.png")`)
   $('match').innerHTML=`<div><small class="mint">MATCH PREP　/　${safe(zh(scope.map))}　${safe(scope.patch)}</small>
     <h1>${title}</h1></div>
-    <div class="prep-duel">${identity(own,scope.side,d.own_n)}<i>VS</i>${identity(enemy,d.side,d.n)}</div>
+    <div class="prep-duel">${identity(own,scope.side,d.own_n)}${view==='exposure'?`<b class="mint">${t('对阵全部队伍','vs all opponents')}</b>`:`<i>VS</i>${identity(enemy,d.side,d.n)}`}</div>
     <button id="pdf" class="btn">${icon('export',15)}${t('打印简报','Print brief')}</button>`
   $('pdf').onclick=()=>window.print()
 }
@@ -158,8 +161,10 @@ const query=()=>Object.fromEntries(new URLSearchParams(location.search))
 $('filters').onchange=e=>{
   const key=e.target.dataset.choice,value=e.target.value
   const q={...scope,view,[key]:value}
+  if(view==='exposure'&&key==='opponent'&&value!==scope.team)Object.assign(q,options)
   if(q.team===q.opponent)q[key==='team'?'opponent':'team']=scope[key]
-  if(key==='map'||key==='opponent'||q.opponent!==scope.opponent)q.patch=''
+  const subject=view==='exposure'?'team':'opponent'
+  if(key==='map'||q[subject]!==scope[subject])q.patch=''
   render(q,true)
 }
 $('filters').onclick=e=>{

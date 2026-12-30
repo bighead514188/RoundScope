@@ -16,6 +16,7 @@ from urllib.parse import parse_qsl, urlsplit
 import orjson
 
 from .prep import prepare
+from .exposure import exposure
 from .sniper import sniper
 from .atlas import atlas
 from .coach import Coach, ERRORS, ModelFailure
@@ -105,6 +106,7 @@ def create_app(scout, web=ROOT / "web", password="", limit=4, coach=None, *, des
         "/api/prep": prepare,
         "/api/atlas": atlas,
         "/api/sniper": sniper,
+        "/api/exposure": exposure,
     }
 
     def dispatch(path, query):
@@ -253,7 +255,7 @@ def main(desktop=False):
                         return
             except OSError:
                 pass
-    print(f"RoundScope 1.4   |   Loading {args.db.name} ...", flush=True)
+    print(f"RoundScope 1.5   |   Loading {args.db.name} ...", flush=True)
     scout = Scout(args.db)
     try:
         app = create_app(scout, password=password, desktop_api=args.host in LOOPBACK)

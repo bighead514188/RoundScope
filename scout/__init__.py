@@ -1,1 +1,1 @@
-"""RoundScope 1.4 – local VALORANT match analysis."""
+"""RoundScope 1.5 – local VALORANT match analysis."""

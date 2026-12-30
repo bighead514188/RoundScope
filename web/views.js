@@ -1,4 +1,4 @@
-import {zh,abilityTypes} from './lexicon.js'
+import {zh,abilityTypes,english} from './lexicon.js'
 import {icon,safe,num,bar,pct,fixed,ms,avatar,btn,choose,empty,side,buyNames,windows,title,heroes,storyText,zone} from './ui.js'
 import {radar} from './radar.js'
 
@@ -163,7 +163,13 @@ export function cards(list){
 export function tactics(s,d){
   const a=d.intelligence
   const list=(text,ico,items)=>`<section class="box">${title(text,ico)}${cards(items)}</section>`
-  return heading('战术模式','以回合为单位检验开局规律。点开重复序列也能查看反例。',btn('tab',icon('map',16)+'空间地图','btn','map'))+
+  const q=new URLSearchParams({team:s.team,map:s.map,side:s.side||'attacker',view:'exposure'})
+  if(english)q.set('lang','en')
+  for(const k of ['composition','patch'])if(s[k])q.set(k,s[k])
+  if(s.against)q.set('opponent',s.against)
+  const self=`<a class="btn self-link" href="/prep.html?${safe(q)}">${icon('cross',16)}${english?'Self-scout':'己方暴露检测'}</a>`
+  return heading('战术模式','以回合为单位检验开局规律。点开重复序列也能查看反例。',
+    `<div class="row">${self}${btn('tab',icon('map',16)+'空间地图','btn','map')}</div>`)+
     `<div class="twocol first"><aside>${list('补枪与开局衔接','target',a.metrics)}${list('双人施法顺序','link',a.pairs)}</aside>
     <aside>${list('重复开局序列','brain',a.sequences)}${list('开局同伴间距','users',a.spacing)}</aside></div>
     <section class="box below">${title('首次使用技能的时间分布','time','','分母为该选手使用此英雄的回合，包括未释放的回合。每回合只计第一次交战期使用。')}

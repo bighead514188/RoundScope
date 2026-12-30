@@ -1,0 +1,47 @@
+a{color:inherit;text-decoration:none}
+a:hover{color:var(--mint)}
+.prep-bar,#filters,#match,.prep-team,.prep-duel,.prep-info{display:flex;align-items:center;gap:20px}
+.prep-bar{width:var(--wide);margin:auto;min-height:68px;font-weight:600}
+#filters{margin:20px 0;align-items:end;gap:10px}
+#filters>div{flex:1;min-width:0}
+#filters small,.prep-team small,#proof small{display:block}
+#filters .select{width:100%;margin-top:6px}
+#filters select{width:100%;min-width:0}
+#match:not(:empty){padding:26px 30px;background:linear-gradient(95deg,#101e2b 10%,#101e2bd9 60%,#14263799),var(--terrain) center/cover;border:1px solid #28424a;border-radius:12px;justify-content:space-between;flex-wrap:wrap}
+#match h1{font-size:26px}
+.prep-duel{flex-wrap:wrap}
+.prep-duel i{font:italic 800 20px Brand,sans-serif;color:var(--muted)}
+.prep-team{gap:12px;font-size:18px}
+.prep-team small{color:#bfccdb}
+.prep-info{margin:24px 0 14px;justify-content:space-between;flex-wrap:wrap;gap:6px}
+#results{padding-bottom:50px}
+#proof{width:min(720px,94%);max-height:80dvh;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:0;overscroll-behavior:contain}
+#proof::backdrop{background:#050b13cc}
+#proof .line{position:sticky;top:0;background:var(--panel2);padding:14px 18px}
+#proof a{display:grid;grid-template-columns:24px 1fr auto 18px;align-items:center;gap:12px;padding:14px 18px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#proof a:hover{background:var(--hover)}
+@media(max-width:820px){
+  #filters{display:grid;grid-template-columns:1fr auto 1fr}
+  #filters>div:nth-child(5){width:100px}
+  #match:not(:empty){padding:18px}
+  .prep-team{font-size:15px;gap:6px}
+  .prep-duel{gap:10px}
+}
+@media(max-width:570px){
+  .prep-bar{gap:13px;font-size:13px}
+  .brand span{display:none}
+  #filters{grid-template-columns:1fr 1fr 1fr 1fr 1fr 1fr}
+  #filters>div{grid-column:span 2}
+  #filters>div:first-child,#filters>div:nth-child(3){grid-column:span 3}
+  #swap{display:none}
+  #filters>div:nth-child(5){width:auto}
+  #filters select{padding-left:8px}
+  #proof a{padding:12px;gap:4px;font-size:12px}
+}
+@media print{
+  :root{color-scheme:light;--text:#142534;--muted:#39495a;--mint:#09665c;--line:#cad6de}
+  body{background:white;color:var(--text)}
+  #top,#filters,#views,#pdf,dialog{display:none!important}
+  #match:not(:empty){background:white;padding:10px;border:none}
+  .prep-team small{color:var(--muted)}
+}

@@ -33,6 +33,33 @@ class ReportTests(TestCase):
         build(root, ["1"], dbfile)
         self.scout = self.enterContext(closing(Scout(dbfile)))
 
+    def test_scouting_http_scope_and_evidence(self):
+        from scout.server import create_app
+
+        app = create_app(self.scout)
+
+        def get(view, query):
+            statuses = []
+            body = b"".join(app(dict(PATH_INFO="/api/" + view, QUERY_STRING=query,
+                                     HTTP_HOST="127.0.0.1", REQUEST_METHOD="GET"),
+                                lambda status, headers: statuses.append(status)))
+            return int(statuses[0][:3]), orjson.loads(body)
+
+        query = "team=1&opponent=0&map=test&side=attacker"
+        for view in ("prep", "atlas", "sniper"):
+            with self.subTest(view=view):
+                status, data = get(view, query)
+                self.assertEqual(status, 200)
+                self.assertEqual((data["own_n"], data["n"], data["side"]), (1, 1, "defender"))
+                self.assertEqual([r["team_id"] for r in data["rounds"]], ["0"])
+                self.assertTrue(all(r["rid"] in self.scout.rows for r in data["rounds"]))
+                if view == "sniper":
+                    self.assertEqual((data["known"], data["hits"]), (1, 1))
+                self.assertEqual(get(view, query + "&patch=other")[1]["n"], 0)
+                self.assertEqual(get(view, query + "&side=attacker")[0], 400)
+                self.assertEqual(get(view, query + "&extra=invalid")[0], 400)
+                self.assertEqual(get(view, query.replace("opponent=0", "opponent=1"))[0], 400)
+
     def test_catalog_report_replay(self):
         self.assertEqual(self.scout.catalog()["stats"]["rounds"], 1)
         report = self.scout.report({"team": "0", "map": "test", "window": "early"})

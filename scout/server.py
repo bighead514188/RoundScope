@@ -16,6 +16,7 @@ from urllib.parse import parse_qsl, urlsplit
 import orjson
 
 from .prep import prepare
+from .sniper import sniper
 from .atlas import atlas
 from .coach import Coach, ERRORS, ModelFailure
 
@@ -100,7 +101,11 @@ def create_app(scout, web=ROOT / "web", password="", limit=4, coach=None, *, des
     slots = threading.BoundedSemaphore(limit)
     auth = b"Basic " + base64.b64encode(("scout:" + password).encode())
 
-    scouting = {"/api/prep": prepare, "/api/atlas": atlas}
+    scouting = {
+        "/api/prep": prepare,
+        "/api/atlas": atlas,
+        "/api/sniper": sniper,
+    }
 
     def dispatch(path, query):
         if not path.startswith("/api/"):
@@ -248,7 +253,7 @@ def main(desktop=False):
                         return
             except OSError:
                 pass
-    print(f"RoundScope 1.3   |   Loading {args.db.name} ...", flush=True)
+    print(f"RoundScope 1.4   |   Loading {args.db.name} ...", flush=True)
     scout = Scout(args.db)
     try:
         app = create_app(scout, password=password, desktop_api=args.host in LOOPBACK)

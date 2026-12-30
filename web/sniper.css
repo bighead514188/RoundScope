@@ -1,0 +1,41 @@
+.sniper .atlas-filters{margin-bottom:16px}
+.sniper #tooltip{position:fixed;z-index:20;max-width:min(255px,92vw);padding:11px 14px;border:1px solid #3a4f62;background:#0d151fec;color:var(--text);pointer-events:none;border-radius:7px;font-size:13px;line-height:1.8}
+.sniper-summary{display:grid;grid-template-columns:1fr auto;align-items:center;padding:18px 20px;gap:12px}
+.sniper-summary h2,.sniper-summary p{grid-column:1/-1}
+.sniper-summary>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sniper-summary strong{font:700 36px/1 var(--nums);color:var(--mint)}
+.sniper-summary:nth-child(2) strong{color:var(--orange)}
+.sniper-summary p{font-size:13px}
+.sniper .atlas-actions{grid-column:auto}
+.sniper-empty{color:var(--orange)}
+.sniper-empty .empty{padding:14px 0 0}
+.sniper-periods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 18px 16px}
+.sniper-periods button{display:grid;justify-content:stretch;gap:4px;background:var(--panel2);border-radius:8px;border:1px solid var(--line);padding:12px 14px}
+.sniper-periods button[aria-pressed=true]{background:#173437;border-color:#2e695e}
+.sniper-periods button:hover{border-color:var(--mint)}
+.sniper-periods b{display:flex;align-items:center;justify-content:space-between;color:var(--mint);font-size:13px}
+.sniper-periods span{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.sniper-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:18px;padding:13px 20px;border-top:1px solid var(--line)}
+.sniper-row:hover,.sniper-row:focus-within{background:var(--hover)}
+.sniper-row .atlas-skill small{display:block}
+.sniper-row .atlas-rate{min-width:84px}
+.sniper-row .atlas-rate b{display:inline-block;font-size:21px;margin-right:4px}
+.sniper .empty{color:var(--muted);text-align:center;padding:16px}
+.sniper .atlas-scroll{max-height:min(38vw,540px)}
+.sniper-move{margin-top:var(--gap);padding:18px 20px;gap:12px}
+.sniper-move .atlas-actions{gap:10px 16px}
+.sniper-move p{font-size:13px}
+@media(max-width:1080px){
+  .sniper-summary,.sniper-row{grid-template-columns:minmax(0,1fr) auto;gap:10px}
+  .sniper-summary .atlas-actions,.sniper-row .atlas-actions{grid-column:1/-1}
+  .sniper .atlas-scroll{max-height:450px}
+}
+@media(max-width:560px){
+  .sniper-summary,.sniper-row,.sniper-move{padding:14px}
+  .sniper-periods{padding:0 14px 14px}
+  .sniper-periods button{padding:9px}
+}
+@media print{
+  .sniper .atlas-scroll{max-height:none}
+  .sniper-periods button,.sniper-periods button[aria-pressed=true]{background:white}
+}
